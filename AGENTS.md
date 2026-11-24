@@ -20,7 +20,7 @@ docker compose exec api python scripts/create_user.py --email <email>
 
 ## Project rules
 
-- This repository is a template: never add business rules of a specific app.
+- This is the LifeForge backend. Product docs (vision, roadmap, design) live in the `lifeforge` app repository under `docs/`; this repository's `docs/` covers the API only.
 - Never use `float` for money; use `Decimal` and `NUMERIC`.
 - Never call `datetime.now()` in domain or services; use the injected `Clock`.
 - Never call `Base.metadata.create_all()` outside tests; every schema change is an Alembic migration.

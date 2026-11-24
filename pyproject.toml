@@ -61,3 +61,6 @@ files = ["src", "tests"]
 testpaths = ["tests"]
 python_files = ["*_test.py"]
 asyncio_mode = "auto"
+
+[tool.uv.build-backend]
+module-name = "app"
