@@ -7,6 +7,7 @@
 | [00-vision.md](00-vision.md) | Qué es la API de LifeForge y qué cubre |
 | [01-architecture.md](01-architecture.md) | Stack, estructura de carpetas, capas, convenciones y rutas |
 | [roadmap.md](roadmap.md) | Fases y referencias externas |
+| [areas/areas.md](areas/areas.md) | Sincronización de áreas de vida: endpoints, reglas y límites |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
 | [areas/database.md](areas/database.md) | Tablas, reglas de migraciones y riesgos |
 | [areas/infrastructure.md](areas/infrastructure.md) | Variables de entorno, Docker, salud y comandos de calidad |

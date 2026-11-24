@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from app.areas.api import router as areas_router
 from app.auth.api import router as auth_router
 from app.auth.errors import InvalidCredentials, InvalidRefreshToken, RefreshTokenReused
 from app.auth.passwords import PasswordHasher
@@ -59,6 +60,7 @@ def create_app(
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)
+    application.include_router(areas_router)
     return application
 
 
