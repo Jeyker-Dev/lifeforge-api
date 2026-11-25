@@ -1,0 +1,41 @@
+# Production stack for the VPS. Lives next to the production .env in ~/lifeforge-api.
+# Usage: docker compose -f compose.prod.yml up -d
+# TLS and the public domain are handled by the shared edge proxy (~/proxy on the VPS),
+# which reaches the API through the external `edge` network as `lifeforge-api:8000`.
+
+services:
+  api:
+    image: '${APP_IMAGE:-lifeforge-api:latest}'
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      default:
+      edge:
+        aliases:
+          - lifeforge-api
+
+  db:
+    image: 'postgres:17'
+    restart: unless-stopped
+    env_file: .env
+    # No published ports: Docker bypasses ufw, so PostgreSQL stays reachable only inside this stack.
+    volumes:
+      - 'postgres_data:/var/lib/postgresql/data'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+networks:
+  default:
+  edge:
+    name: edge
+    external: true
+
+volumes:
+  postgres_data:

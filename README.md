@@ -93,3 +93,13 @@ After creating a domain:
    ```
 
 3. **Mount the router** (and register any domain error handlers) inside `create_app()` in `src/app/main.py`.
+
+## Production Deploy
+
+The API runs on the VPS behind a shared Caddy edge proxy (`~/proxy`), which owns ports 80/443 and TLS for every app on that host. The proxy reaches the API through the external `edge` network at `lifeforge-api:8000` and serves it at `https://lifeforge-api.duckdns.org`.
+
+```bash
+LIFEFORGE_DEPLOY_HOST=funwork scripts/deploy.sh
+```
+
+The script runs ruff, mypy and the unit tests locally, then on the VPS it builds the image from `origin/main`, backs up PostgreSQL, runs the migrations and restarts `compose.prod.yml`. It also installs a daily `pg_dump` cron job (03:15 UTC) that keeps the 14 newest dumps in `~/lifeforge-api/backups`. See the header of `scripts/deploy.sh` for the one-time VPS setup.
