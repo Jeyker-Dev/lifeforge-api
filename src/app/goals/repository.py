@@ -37,6 +37,11 @@ class SqlAlchemyGoalRepository:
         model = await self._session.get(GoalModel, goal_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
 
+    async def exists_for_user(self, goal_id: UUID, user_id: UUID) -> bool:
+        stmt = select(GoalModel.id).where(GoalModel.id == goal_id, GoalModel.user_id == user_id)
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none() is not None
+
     async def save(self, goal: Goal) -> Goal:
         model = await self._session.get(GoalModel, goal.id)
         if model is None:

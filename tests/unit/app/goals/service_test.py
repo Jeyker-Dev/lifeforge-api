@@ -25,6 +25,10 @@ class FakeGoalRepository:
     async def get(self, goal_id: UUID) -> Goal | None:
         return self.goals.get(goal_id)
 
+    async def exists_for_user(self, goal_id: UUID, user_id: UUID) -> bool:
+        goal = self.goals.get(goal_id)
+        return goal is not None and goal.user_id == user_id
+
     async def save(self, goal: Goal) -> Goal:
         self.goals[goal.id] = goal
         return goal

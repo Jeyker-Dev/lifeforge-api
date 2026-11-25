@@ -2,6 +2,7 @@
 
 ## 2026-11-25
 
+- Recurso sincronizable `goal_actions` (`src/app/goal_actions/`, migración `migrations/versions/b46c91c94921_create_goal_actions.py`, verificación de pertenencia `exists_for_user` en `src/app/goals/`): `PUT /goal-actions/{id}` con regla de última edición (ADR-002) y validación de pertenencia de `goal_id` (422 si la meta no existe o es de otro usuario), `GET /goal-actions?since=` con cursor de servidor incluyendo borrados lógicos. Tests unitarios en `tests/unit/app/goal_actions/` y de integración en `tests/integration/goal_actions_sync_test.py`.
 - Recurso sincronizable `goals` (`src/app/goals/`, migración `migrations/versions/d24f154a0f77_create_goals.py`, regla compartida en `src/app/sync.py`): `PUT /goals/{id}` con regla de última edición (ADR-002) y validación de pertenencia de `area_id` (422 si el área no existe o es de otro usuario), `GET /goals?since=` con cursor de servidor incluyendo borrados lógicos. Tests unitarios en `tests/unit/app/goals/` y de integración en `tests/integration/goals_sync_test.py`.
 
 ## 2026-11-17

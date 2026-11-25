@@ -51,6 +51,10 @@ class GoalService:
             )
         )
 
+    async def exists_for_user(self, user_id: UUID, goal_id: UUID) -> bool:
+        """Return whether `goal_id` exists and belongs to `user_id`."""
+        return await self._goals.exists_for_user(goal_id=goal_id, user_id=user_id)
+
     async def changes_since(self, user_id: UUID, since: datetime | None) -> GoalChanges:
         """Return goals stored after `since`, deleted ones included."""
         goals = await self._goals.changed_since(user_id, since)

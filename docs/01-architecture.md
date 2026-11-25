@@ -42,6 +42,14 @@ src/app/
 │   ├── service.py           Casos de uso de sincronización de metas
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /goals, PUT /goals/{goal_id}
+├── goal_actions/
+│   ├── domain.py            GoalAction, GoalActionEdit, GoalActionKind y puertos GoalActionRepository / GoalLookup
+│   ├── errors.py            GoalActionNotFound, ActionGoalNotFound
+│   ├── models.py            GoalActionModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyGoalActionRepository
+│   ├── service.py           Casos de uso de sincronización de acciones de metas
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /goal-actions, PUT /goal-actions/{action_id}
 ├── users/
 │   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
@@ -104,8 +112,10 @@ Reglas entre capas:
 | PUT | `/areas/{area_id}` | Bearer | Crea o edita un área aplicando la regla de última edición |
 | GET | `/goals` | Bearer | Devuelve las metas modificadas desde `since` (incluyendo borradas) |
 | PUT | `/goals/{goal_id}` | Bearer | Crea o edita una meta aplicando la regla de última edición |
+| GET | `/goal-actions` | Bearer | Devuelve las acciones de meta modificadas desde `since` (incluyendo borradas) |
+| PUT | `/goal-actions/{action_id}` | Bearer | Crea o edita una acción de meta aplicando la regla de última edición |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md) y [areas/goals.md](areas/goals.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md) y [areas/goal-actions.md](areas/goal-actions.md).
 
 ## Decisiones
 
