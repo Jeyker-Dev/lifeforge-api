@@ -10,9 +10,10 @@ from app.areas.models import AreaModel
 from app.auth.models import RefreshTokenModel
 from app.config import get_settings
 from app.db import Base
+from app.goals.models import GoalModel
 from app.users.models import UserModel
 
-_MODELS = (UserModel, RefreshTokenModel, AreaModel)
+_MODELS = (UserModel, RefreshTokenModel, AreaModel, GoalModel)
 
 config = context.config
 

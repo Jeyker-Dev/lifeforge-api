@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-25
+
+- Recurso sincronizable `goals` (`src/app/goals/`, migración `migrations/versions/d24f154a0f77_create_goals.py`, regla compartida en `src/app/sync.py`): `PUT /goals/{id}` con regla de última edición (ADR-002) y validación de pertenencia de `area_id` (422 si el área no existe o es de otro usuario), `GET /goals?since=` con cursor de servidor incluyendo borrados lógicos. Tests unitarios en `tests/unit/app/goals/` y de integración en `tests/integration/goals_sync_test.py`.
+
 ## 2026-11-17
 
 - Guía de uso en `README.md` (creación desde plantilla, Docker Compose, primer usuario, desarrollo local y creación de un dominio copiando `users/`) verificada desde cero en un clon limpio.

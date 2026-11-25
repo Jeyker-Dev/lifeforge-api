@@ -31,6 +31,11 @@ class SqlAlchemyAreaRepository:
         model = await self._session.get(AreaModel, area_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
 
+    async def exists_for_user(self, area_id: UUID, user_id: UUID) -> bool:
+        stmt = select(AreaModel.id).where(AreaModel.id == area_id, AreaModel.user_id == user_id)
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none() is not None
+
     async def save(self, area: Area) -> Area:
         model = await self._session.get(AreaModel, area.id)
         if model is None:

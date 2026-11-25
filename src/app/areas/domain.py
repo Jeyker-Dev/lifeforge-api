@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from app.sync import should_apply as should_apply
+
 
 @dataclass(frozen=True, slots=True)
 class Area:
@@ -33,15 +35,12 @@ class AreaEdit:
     deleted_at: datetime | None
 
 
-def should_apply(existing: Area | None, incoming_updated_at: datetime) -> bool:
-    """Last edit wins (ADR-002); ties keep the stored version."""
-    return existing is None or incoming_updated_at > existing.updated_at
-
-
 class AreaRepository(Protocol):
     """Persistence port for areas."""
 
     async def get(self, area_id: UUID) -> Area | None: ...
+
+    async def exists_for_user(self, area_id: UUID, user_id: UUID) -> bool: ...
 
     async def save(self, area: Area) -> Area: ...
 
