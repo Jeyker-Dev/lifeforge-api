@@ -23,6 +23,7 @@ from app.api_tokens.service import ApiTokenService
 from app.auth.passwords import PasswordHasher
 from app.config import Settings
 from app.db import create_engine, create_session_factory
+from app.goal_actions.repository import SqlAlchemyGoalActionRepository
 from app.main import create_app
 from app.users.repository import SqlAlchemyUserRepository
 
@@ -528,6 +529,65 @@ async def test_delete_goal_soft_deletes_its_actions_and_syncs_pull(
     pulled_actions = {a["id"]: a for a in actions_pull.json()["goal_actions"]}
     assert set(pulled_actions) == {a1_id, a2_id, a3_id}
     assert all(a["deleted_at"] is not None for a in pulled_actions.values())
+
+
+async def test_delete_goal_rolls_back_when_action_soft_delete_fails(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        goal_res = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Atomic Goal",
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "pasos",
+                "weekly_hours_target": 4,
+            },
+        )
+        assert goal_res.structured_content is not None
+        goal_id = goal_res.structured_content["id"]
+        a1 = await mcp.call_tool("add_action", {"goal_id": goal_id, "title": "A1", "kind": "task"})
+        a2 = await mcp.call_tool("add_action", {"goal_id": goal_id, "title": "A2", "kind": "task"})
+        assert a1.structured_content is not None
+        assert a2.structured_content is not None
+
+        async def _fail_save_many(
+            _self: SqlAlchemyGoalActionRepository,
+            _actions: list[Any],
+        ) -> list[Any]:
+            raise RuntimeError("simulated action write failure")
+
+        clock.current = T0 + timedelta(minutes=1)
+        with monkeypatch.context() as patched:
+            patched.setattr(SqlAlchemyGoalActionRepository, "save_many", _fail_save_many)
+            failed = await mcp.call_tool("delete_goal", {"goal_id": goal_id})
+
+        assert failed.is_error is True
+        assert "traceback" not in _error_text(failed).lower()
+        assert "simulated action write failure" not in _error_text(failed)
+
+        fetched = await mcp.call_tool("get_goal", {"goal_id": goal_id})
+        assert fetched.is_error is False
+        assert fetched.structured_content is not None
+        assert fetched.structured_content["id"] == goal_id
+        assert [a["id"] for a in fetched.structured_content["actions"]] == [
+            a1.structured_content["id"],
+            a2.structured_content["id"],
+        ]
+
+    goals_pull = await http.get("/goals", headers=alice_http)
+    actions_pull = await http.get("/goal-actions", headers=alice_http)
+    assert goals_pull.status_code == 200
+    assert actions_pull.status_code == 200
+    assert goals_pull.json()["goals"][0]["deleted_at"] is None
+    assert all(a["deleted_at"] is None for a in actions_pull.json()["goal_actions"])
 
 
 async def test_foreign_ids_return_not_found_and_validation_errors_are_clean(

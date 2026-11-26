@@ -19,7 +19,7 @@ from app.auth.errors import InvalidCredentials, InvalidRefreshToken, RefreshToke
 from app.auth.passwords import PasswordHasher
 from app.clock import Clock, SystemClock
 from app.config import DEFAULT_MCP_ALLOWED_HOSTS, Settings, get_settings
-from app.db import create_engine, create_session_factory
+from app.db import TransactionScope, create_engine, create_session_factory
 from app.goal_actions.api import router as goal_actions_router
 from app.goal_actions.repository import SqlAlchemyGoalActionRepository
 from app.goal_actions.service import GoalActionService
@@ -135,21 +135,27 @@ def create_app(
         session_factory: async_sessionmaker[AsyncSession] = application.state.session_factory
         clock_instance: Clock = application.state.clock
         async with session_factory() as session:
+            tx = TransactionScope(session)
             area_service = AreaService(
                 areas=SqlAlchemyAreaRepository(session),
                 clock=clock_instance,
             )
             goal_service = GoalService(
-                goals=SqlAlchemyGoalRepository(session),
+                goals=SqlAlchemyGoalRepository(session, tx=tx),
                 areas=area_service,
                 clock=clock_instance,
             )
             action_service = GoalActionService(
-                actions=SqlAlchemyGoalActionRepository(session),
+                actions=SqlAlchemyGoalActionRepository(session, tx=tx),
                 goals=goal_service,
                 clock=clock_instance,
             )
-            yield McpServices(areas=area_service, goals=goal_service, actions=action_service)
+            yield McpServices(
+                areas=area_service,
+                goals=goal_service,
+                actions=action_service,
+                atomic=tx.atomic,
+            )
 
     mcp_server = create_mcp_server(
         token_verifier=ApiTokenVerifier(_verifier_scope),

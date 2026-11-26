@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -31,6 +31,13 @@ class McpServices:
     areas: AreaService
     goals: GoalService
     actions: GoalActionService
+    atomic: Callable[[], AbstractAsyncContextManager[None]]
+
+
+def _require_deleted_at(value: datetime | None, entity: str) -> datetime:
+    if value is None:
+        raise RuntimeError(f"Soft-deleted {entity} is missing deleted_at timestamp")
+    return value
 
 
 ServicesScopeFactory = Callable[[], AbstractAsyncContextManager[McpServices]]
@@ -226,14 +233,15 @@ def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScope
     @mcp.tool(description="Soft-delete a goal and all of its active actions.")
     async def delete_goal(goal_id: UUID) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
-            deleted_goal = await services.goals.soft_delete(user_id, goal_id)
-            assert deleted_goal.deleted_at is not None
-            deleted_actions = await services.actions.soft_delete_for_goal(
-                user_id, goal_id, deleted_goal.deleted_at
-            )
+            async with services.atomic():
+                deleted_goal = await services.goals.soft_delete(user_id, goal_id)
+                deleted_at = _require_deleted_at(deleted_goal.deleted_at, "goal")
+                deleted_actions = await services.actions.soft_delete_for_goal(
+                    user_id, goal_id, deleted_at
+                )
             return {
                 "id": str(deleted_goal.id),
-                "deleted_at": deleted_goal.deleted_at.isoformat(),
+                "deleted_at": deleted_at.isoformat(),
                 "updated_at": deleted_goal.updated_at.isoformat(),
                 "deleted_actions_count": len(deleted_actions),
             }
@@ -288,11 +296,11 @@ def _register_action_tools(mcp: MCPServer, services_scope: ServicesScopeFactory)
     async def delete_action(action_id: UUID) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
             deleted = await services.actions.soft_delete(user_id, action_id)
-            assert deleted.deleted_at is not None
+            deleted_at = _require_deleted_at(deleted.deleted_at, "goal action")
             return {
                 "id": str(deleted.id),
                 "goal_id": str(deleted.goal_id),
-                "deleted_at": deleted.deleted_at.isoformat(),
+                "deleted_at": deleted_at.isoformat(),
                 "updated_at": deleted.updated_at.isoformat(),
             }
 

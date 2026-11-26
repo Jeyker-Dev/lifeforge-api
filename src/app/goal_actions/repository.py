@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import TransactionScope
 from app.goal_actions.domain import GoalAction, GoalActionKind
 from app.goal_actions.models import GoalActionModel
 
@@ -37,8 +38,9 @@ def _apply_fields(model: GoalActionModel, action: GoalAction) -> None:
 class SqlAlchemyGoalActionRepository:
     """SQLAlchemy implementation of GoalActionRepository."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, tx: TransactionScope | None = None) -> None:
         self._session = session
+        self._tx = tx
 
     async def get(self, action_id: UUID) -> GoalAction | None:
         model = await self._session.get(GoalActionModel, action_id, with_for_update=True)
@@ -73,7 +75,10 @@ class SqlAlchemyGoalActionRepository:
             model = GoalActionModel(id=action.id, user_id=action.user_id)
             self._session.add(model)
         _apply_fields(model, action)
-        await self._session.commit()
+        if self._tx is not None:
+            await self._tx.finish_write()
+        else:
+            await self._session.commit()
         return _to_domain(model)
 
     async def save_many(self, actions: list[GoalAction]) -> list[GoalAction]:
@@ -91,7 +96,10 @@ class SqlAlchemyGoalActionRepository:
                 self._session.add(model)
             _apply_fields(model, action)
             saved_models.append(model)
-        await self._session.commit()
+        if self._tx is not None:
+            await self._tx.finish_write()
+        else:
+            await self._session.commit()
         return [_to_domain(model) for model in saved_models]
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[GoalAction]:
