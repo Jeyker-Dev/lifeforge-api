@@ -4,6 +4,7 @@
 
 - Python 3.13, gestionado con uv (`uv python pin 3.13`).
 - FastAPI y Uvicorn.
+- Servidor MCP integrado en `/mcp` con el SDK oficial de Python (`mcp`, Streamable HTTP sin estado con respuestas JSON).
 - PostgreSQL 17, con SQLAlchemy 2.0 async (driver asyncpg) y Alembic para las migraciones. Ver [ADR-001](decisions/ADR-001-postgresql-sqlalchemy-async.md).
 - Autenticación: PyJWT (access token) y pwdlib con Argon2 (contraseñas). Ver [ADR-002](decisions/ADR-002-jwt-refresh-token-rotation.md).
 - Configuración: pydantic-settings, leída de variables de entorno.
@@ -62,17 +63,27 @@ src/app/
 │   ├── domain.py            TokenPair, RefreshToken y el puerto RefreshTokenRepository
 │   ├── errors.py            InvalidCredentials, InvalidRefreshToken, RefreshTokenReused
 │   ├── passwords.py         PasswordHasher (pwdlib, Argon2)
-│   ├── tokens.py            AccessTokenIssuer (PyJWT) y generación de refresh tokens
+│   ├── tokens.py            AccessTokenIssuer (PyJWT) y generación/hash SHA-256 de tokens opacos
 │   ├── models.py            RefreshTokenModel (SQLAlchemy)
 │   ├── repository.py        SqlAlchemyRefreshTokenRepository
 │   ├── service.py           Casos de uso: login, refresh, logout
 │   ├── dependencies.py      get_current_user para proteger endpoints
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: /auth/token, /auth/refresh, /auth/logout
+├── api_tokens/
+│   ├── domain.py            ApiToken, ApiTokenSummary, CreatedApiToken y puerto ApiTokenRepository
+│   ├── errors.py            ApiTokenNotFound, ApiTokenUserNotFound, InvalidApiTokenName
+│   ├── models.py            ApiTokenModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyApiTokenRepository
+│   └── service.py           Casos de uso: create, list, revoke, verify (sin borde HTTP)
+├── mcp/
+│   ├── auth.py              ApiTokenVerifier (TokenVerifier sobre ApiTokenService.verify)
+│   └── server.py            MCPServer y herramientas de áreas, metas y acciones de meta
 └── health/
     └── api.py               Router: GET /health
 scripts/
-└── create_user.py           Alta de usuario por línea de comandos
+├── create_user.py           Alta de usuario por línea de comandos
+└── api_tokens.py            Alta, listado y revocación de tokens personales de API
 tests/
 ├── unit/app/                Espeja src/app/; sin base de datos ni red
 └── integration/             API completa contra PostgreSQL real
@@ -114,8 +125,9 @@ Reglas entre capas:
 | PUT | `/goals/{goal_id}` | Bearer | Crea o edita una meta aplicando la regla de última edición |
 | GET | `/goal-actions` | Bearer | Devuelve las acciones de meta modificadas desde `since` (incluyendo borradas) |
 | PUT | `/goal-actions/{action_id}` | Bearer | Crea o edita una acción de meta aplicando la regla de última edición |
+| GET / POST / DELETE | `/mcp` | Bearer (`lfk_...`) | Endpoint Streamable HTTP del servidor MCP (áreas, metas y acciones) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md) y [areas/goal-actions.md](areas/goal-actions.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md) y [areas/mcp.md](areas/mcp.md).
 
 ## Decisiones
 
@@ -123,3 +135,4 @@ El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [a
 - [ADR-002](decisions/ADR-002-jwt-refresh-token-rotation.md): JWT de vida corta y refresh token rotativo con detección de reúso.
 - [ADR-003](decisions/ADR-003-domain-folders-and-layers.md): carpetas por dominio y capas con puertos.
 - [ADR-004](decisions/ADR-004-template-copied-per-app.md): plantilla que se copia por app en lugar de una API compartida.
+- [ADR-005](decisions/ADR-005-personal-api-tokens.md): tokens personales de API para clientes MCP con hash SHA-256 y revocación manual.

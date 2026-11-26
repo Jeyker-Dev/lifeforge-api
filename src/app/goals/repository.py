@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import TransactionScope
 from app.goals.domain import Goal, GoalStatus
 from app.goals.models import GoalModel
 
@@ -30,12 +31,42 @@ def _to_domain(model: GoalModel) -> Goal:
 class SqlAlchemyGoalRepository:
     """SQLAlchemy implementation of GoalRepository."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, tx: TransactionScope | None = None) -> None:
         self._session = session
+        self._tx = tx
 
     async def get(self, goal_id: UUID) -> Goal | None:
         model = await self._session.get(GoalModel, goal_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
+
+    async def get_active(self, goal_id: UUID, user_id: UUID) -> Goal | None:
+        stmt = select(GoalModel).where(
+            GoalModel.id == goal_id,
+            GoalModel.user_id == user_id,
+            GoalModel.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        model = result.scalar_one_or_none()
+        return _to_domain(model) if model is not None else None
+
+    async def list_active(
+        self,
+        user_id: UUID,
+        *,
+        area_id: UUID | None = None,
+        status: GoalStatus | None = None,
+    ) -> list[Goal]:
+        stmt = select(GoalModel).where(
+            GoalModel.user_id == user_id,
+            GoalModel.deleted_at.is_(None),
+        )
+        if area_id is not None:
+            stmt = stmt.where(GoalModel.area_id == area_id)
+        if status is not None:
+            stmt = stmt.where(GoalModel.status == str(status))
+        stmt = stmt.order_by(GoalModel.updated_at.desc(), GoalModel.id)
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
 
     async def exists_for_user(self, goal_id: UUID, user_id: UUID) -> bool:
         stmt = select(GoalModel.id).where(GoalModel.id == goal_id, GoalModel.user_id == user_id)
@@ -59,7 +90,10 @@ class SqlAlchemyGoalRepository:
         model.updated_at = goal.updated_at
         model.deleted_at = goal.deleted_at
         model.server_updated_at = goal.server_updated_at
-        await self._session.commit()
+        if self._tx is not None:
+            await self._tx.finish_write()
+        else:
+            await self._session.commit()
         return _to_domain(model)
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[Goal]:

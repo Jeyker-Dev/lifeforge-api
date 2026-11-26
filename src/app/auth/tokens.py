@@ -12,14 +12,24 @@ JWT_ALGORITHM = "HS256"
 SECONDS_PER_MINUTE = 60
 
 
+def generate_opaque_token() -> str:
+    """Generate a cryptographically random opaque token."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_opaque_token(token: str) -> str:
+    """Compute the SHA-256 hex digest of an opaque token."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def generate_refresh_token() -> str:
     """Generate a cryptographically random opaque refresh token."""
-    return secrets.token_urlsafe(32)
+    return generate_opaque_token()
 
 
 def hash_refresh_token(token: str) -> str:
     """Compute the SHA-256 hex digest of an opaque refresh token."""
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return hash_opaque_token(token)
 
 
 class TokenIssuer:

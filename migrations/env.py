@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from app.api_tokens.models import ApiTokenModel
 from app.areas.models import AreaModel
 from app.auth.models import RefreshTokenModel
 from app.config import get_settings
@@ -14,7 +15,14 @@ from app.goal_actions.models import GoalActionModel
 from app.goals.models import GoalModel
 from app.users.models import UserModel
 
-_MODELS = (UserModel, RefreshTokenModel, AreaModel, GoalModel, GoalActionModel)
+_MODELS = (
+    UserModel,
+    RefreshTokenModel,
+    AreaModel,
+    GoalModel,
+    GoalActionModel,
+    ApiTokenModel,
+)
 
 config = context.config
 

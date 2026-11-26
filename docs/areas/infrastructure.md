@@ -10,6 +10,7 @@ Variables de entorno leídas con pydantic-settings en `src/app/config.py`. `.env
 | `JWT_SECRET` | (`openssl rand -hex 32`) | Obligatoria, al menos 32 caracteres; si no, la API no arranca |
 | `ACCESS_TOKEN_TTL_MINUTES` | `15` | Opcional |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | Opcional |
+| `MCP_ALLOWED_HOSTS` | `lifeforge-api.duckdns.org` | Lista separada por comas de cabeceras `Host` permitidas para `/mcp` (por defecto localhost) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `app` | Solo para el servicio `db` de compose |
 
 ## Docker

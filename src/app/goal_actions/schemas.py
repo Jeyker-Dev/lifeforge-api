@@ -4,9 +4,11 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
-from app.goal_actions.domain import GoalAction, GoalActionKind
+from app.goal_actions.domain import MAX_ACTION_TITLE_LENGTH, GoalAction, GoalActionKind
 
-ActionTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+ActionTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_ACTION_TITLE_LENGTH)
+]
 
 
 class GoalActionWrite(BaseModel):

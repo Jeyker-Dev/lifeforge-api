@@ -15,6 +15,7 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "JWT_SECRET",
         "ACCESS_TOKEN_TTL_MINUTES",
         "REFRESH_TOKEN_TTL_DAYS",
+        "MCP_ALLOWED_HOSTS",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -32,6 +33,37 @@ def test_settings_loads_with_required_env_and_defaults(
     assert settings.jwt_secret.get_secret_value() == VALID_JWT_SECRET
     assert settings.access_token_ttl_minutes == 15
     assert settings.refresh_token_ttl_days == 30
+    assert settings.mcp_allowed_hosts == [
+        "localhost",
+        "localhost:*",
+        "127.0.0.1",
+        "127.0.0.1:*",
+        "[::1]",
+        "[::1]:*",
+    ]
+
+
+def test_settings_parses_mcp_allowed_hosts_from_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_settings_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", VALID_DATABASE_URL)
+    monkeypatch.setenv("JWT_SECRET", VALID_JWT_SECRET)
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "lifeforge-api.duckdns.org, localhost:*")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.mcp_allowed_hosts == ["lifeforge-api.duckdns.org", "localhost:*"]
+
+
+def test_settings_fails_when_mcp_allowed_hosts_is_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_settings_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", VALID_DATABASE_URL)
+    monkeypatch.setenv("JWT_SECRET", VALID_JWT_SECRET)
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "   ")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert "mcp_allowed_hosts" in str(exc_info.value)
 
 
 def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -139,6 +171,7 @@ def test_env_example_lists_all_documented_variables() -> None:
         "JWT_SECRET",
         "ACCESS_TOKEN_TTL_MINUTES",
         "REFRESH_TOKEN_TTL_DAYS",
+        "MCP_ALLOWED_HOSTS",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
         "POSTGRES_DB",
