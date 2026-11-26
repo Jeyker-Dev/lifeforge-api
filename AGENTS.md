@@ -34,6 +34,14 @@ docker compose exec api python scripts/create_user.py --email <email>
 `docs/00-vision.md`, `docs/01-architecture.md`, and the affected
 `docs/areas/*.md`. After finishing, follow the `project-docs` skill.
 
+## Task workflow
+
+Tasks live in FunWork (project LifeForge, id 3), not in this repo.
+Set the task to `Doing` before starting work and to `Done` with the
+commit when finished. Phase specifications live in the app repo at
+`../lifeforge/odd/tasks/*.md`; read the referenced task's spec up to
+`## Log` before changing code.
+
 ## Skills
 
 General conventions come from installed skills (`clean-code`,

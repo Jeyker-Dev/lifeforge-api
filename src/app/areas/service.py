@@ -42,6 +42,10 @@ class AreaService:
             )
         )
 
+    async def exists_for_user(self, user_id: UUID, area_id: UUID) -> bool:
+        """Return whether `area_id` exists and belongs to `user_id`."""
+        return await self._areas.exists_for_user(area_id=area_id, user_id=user_id)
+
     async def changes_since(self, user_id: UUID, since: datetime | None) -> AreaChanges:
         """Return areas stored after `since`, deleted ones included."""
         areas = await self._areas.changed_since(user_id, since)

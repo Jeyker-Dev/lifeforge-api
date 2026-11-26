@@ -25,6 +25,31 @@ src/app/
 ├── db.py                    Engine async, fábrica de sesiones y Base declarativa
 ├── errors.py                BusinessRuleError, la base de todos los errores de negocio
 ├── clock.py                 Protocolo Clock y SystemClock (la hora se inyecta)
+├── sync.py                  Regla compartida de sincronización (should_apply, ADR-002)
+├── areas/
+│   ├── domain.py            Area, AreaEdit y el puerto AreaRepository
+│   ├── errors.py            AreaNotFound
+│   ├── models.py            AreaModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyAreaRepository
+│   ├── service.py           Casos de uso de sincronización de áreas
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /areas, PUT /areas/{area_id}
+├── goals/
+│   ├── domain.py            Goal, GoalEdit, GoalStatus y puertos GoalRepository / AreaLookup
+│   ├── errors.py            GoalNotFound, GoalAreaNotFound
+│   ├── models.py            GoalModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyGoalRepository
+│   ├── service.py           Casos de uso de sincronización de metas
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /goals, PUT /goals/{goal_id}
+├── goal_actions/
+│   ├── domain.py            GoalAction, GoalActionEdit, GoalActionKind y puertos GoalActionRepository / GoalLookup
+│   ├── errors.py            GoalActionNotFound, ActionGoalNotFound
+│   ├── models.py            GoalActionModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyGoalActionRepository
+│   ├── service.py           Casos de uso de sincronización de acciones de metas
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /goal-actions, PUT /goal-actions/{action_id}
 ├── users/
 │   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
@@ -83,8 +108,14 @@ Reglas entre capas:
 | POST | `/auth/refresh` | No (usa el refresh token) | Rota el refresh token y devuelve un par nuevo |
 | POST | `/auth/logout` | No (usa el refresh token) | Revoca la sesión del refresh token |
 | GET | `/users/me` | Bearer | Devuelve el usuario autenticado |
+| GET | `/areas` | Bearer | Devuelve las áreas modificadas desde `since` (incluyendo borradas) |
+| PUT | `/areas/{area_id}` | Bearer | Crea o edita un área aplicando la regla de última edición |
+| GET | `/goals` | Bearer | Devuelve las metas modificadas desde `since` (incluyendo borradas) |
+| PUT | `/goals/{goal_id}` | Bearer | Crea o edita una meta aplicando la regla de última edición |
+| GET | `/goal-actions` | Bearer | Devuelve las acciones de meta modificadas desde `since` (incluyendo borradas) |
+| PUT | `/goal-actions/{action_id}` | Bearer | Crea o edita una acción de meta aplicando la regla de última edición |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md) y [areas/goal-actions.md](areas/goal-actions.md).
 
 ## Decisiones
 

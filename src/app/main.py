@@ -11,6 +11,8 @@ from app.auth.passwords import PasswordHasher
 from app.clock import Clock, SystemClock
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
+from app.goal_actions.api import router as goal_actions_router
+from app.goals.api import router as goals_router
 from app.health.api import router as health_router
 from app.users.api import router as users_router
 
@@ -61,6 +63,8 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(users_router)
     application.include_router(areas_router)
+    application.include_router(goals_router)
+    application.include_router(goal_actions_router)
     return application
 
 
