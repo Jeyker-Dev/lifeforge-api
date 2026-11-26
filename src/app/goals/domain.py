@@ -6,6 +6,9 @@ from uuid import UUID
 
 from app.sync import should_apply as should_apply
 
+MAX_GOAL_TITLE_LENGTH = 200
+MAX_METRIC_UNIT_LENGTH = 60
+
 
 class GoalStatus(StrEnum):
     """Lifecycle status of a goal."""
@@ -55,10 +58,48 @@ class GoalEdit:
     deleted_at: datetime | None
 
 
+@dataclass(frozen=True, slots=True)
+class GoalCreate:
+    """Fields required to create a new server-owned goal."""
+
+    area_id: UUID
+    title: str
+    why: str | None
+    target_date: date | None
+    metric_current: float
+    metric_target: float
+    metric_unit: str
+    weekly_hours_target: float
+
+
+@dataclass(frozen=True, slots=True)
+class GoalPatch:
+    """Optional fields for partial goal updates."""
+
+    area_id: UUID | None = None
+    title: str | None = None
+    why: str | None = None
+    target_date: date | None = None
+    metric_current: float | None = None
+    metric_target: float | None = None
+    metric_unit: str | None = None
+    weekly_hours_target: float | None = None
+
+
 class GoalRepository(Protocol):
     """Persistence port for goals."""
 
     async def get(self, goal_id: UUID) -> Goal | None: ...
+
+    async def get_active(self, goal_id: UUID, user_id: UUID) -> Goal | None: ...
+
+    async def list_active(
+        self,
+        user_id: UUID,
+        *,
+        area_id: UUID | None = None,
+        status: GoalStatus | None = None,
+    ) -> list[Goal]: ...
 
     async def exists_for_user(self, goal_id: UUID, user_id: UUID) -> bool: ...
 
@@ -71,3 +112,5 @@ class AreaLookup(Protocol):
     """Port to verify whether an area belongs to a user."""
 
     async def exists_for_user(self, user_id: UUID, area_id: UUID) -> bool: ...
+
+    async def active_exists_for_user(self, user_id: UUID, area_id: UUID) -> bool: ...

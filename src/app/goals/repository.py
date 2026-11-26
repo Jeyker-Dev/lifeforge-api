@@ -37,6 +37,35 @@ class SqlAlchemyGoalRepository:
         model = await self._session.get(GoalModel, goal_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
 
+    async def get_active(self, goal_id: UUID, user_id: UUID) -> Goal | None:
+        stmt = select(GoalModel).where(
+            GoalModel.id == goal_id,
+            GoalModel.user_id == user_id,
+            GoalModel.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        model = result.scalar_one_or_none()
+        return _to_domain(model) if model is not None else None
+
+    async def list_active(
+        self,
+        user_id: UUID,
+        *,
+        area_id: UUID | None = None,
+        status: GoalStatus | None = None,
+    ) -> list[Goal]:
+        stmt = select(GoalModel).where(
+            GoalModel.user_id == user_id,
+            GoalModel.deleted_at.is_(None),
+        )
+        if area_id is not None:
+            stmt = stmt.where(GoalModel.area_id == area_id)
+        if status is not None:
+            stmt = stmt.where(GoalModel.status == str(status))
+        stmt = stmt.order_by(GoalModel.updated_at.desc(), GoalModel.id)
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
+
     async def exists_for_user(self, goal_id: UUID, user_id: UUID) -> bool:
         stmt = select(GoalModel.id).where(GoalModel.id == goal_id, GoalModel.user_id == user_id)
         result = await self._session.execute(stmt)

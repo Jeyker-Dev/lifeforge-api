@@ -11,7 +11,10 @@ Backend for LifeForge, the personal app for managing daily time around life goal
   - `POST /auth/refresh` — rotates the refresh token within its family and detects reuse.
   - `POST /auth/logout` — idempotently revokes the refresh token's session family (`204`).
   - `GET /users/me` — returns the authenticated user profile (`Bearer` token).
+  - `GET/PUT /areas`, `GET/PUT /goals`, `GET/PUT /goal-actions` — sync endpoints (`Bearer` JWT).
+  - `/mcp` — stateless Streamable HTTP MCP server for areas, goals, and action plans (`Bearer lfk_...` personal API token).
 - **Token flow**: short-lived `HS256` access JWTs (`15` minutes by default) paired with opaque refresh tokens (`30` days by default) stored only as SHA-256 hashes, rotated per use with family-wide revocation on reuse. Users are created via CLI rather than public signup. See [docs/areas/auth.md](docs/areas/auth.md) for the full auth specification and rules.
+- **MCP transport security (`MCP_ALLOWED_HOSTS`)**: DNS-rebinding protection checks the `Host` header on `/mcp`. By default only localhost hosts (`localhost`, `localhost:*`, `127.0.0.1`, `127.0.0.1:*`, `[::1]`, `[::1]:*`) are allowed; in production `.env`, set `MCP_ALLOWED_HOSTS=lifeforge-api.duckdns.org`. See [docs/areas/mcp.md](docs/areas/mcp.md).
 
 ## Running with Docker Compose
 

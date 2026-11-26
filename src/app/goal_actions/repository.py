@@ -23,6 +23,17 @@ def _to_domain(model: GoalActionModel) -> GoalAction:
     )
 
 
+def _apply_fields(model: GoalActionModel, action: GoalAction) -> None:
+    model.goal_id = action.goal_id
+    model.title = action.title
+    model.kind = str(action.kind)
+    model.done = action.done
+    model.position = action.position
+    model.updated_at = action.updated_at
+    model.deleted_at = action.deleted_at
+    model.server_updated_at = action.server_updated_at
+
+
 class SqlAlchemyGoalActionRepository:
     """SQLAlchemy implementation of GoalActionRepository."""
 
@@ -33,21 +44,55 @@ class SqlAlchemyGoalActionRepository:
         model = await self._session.get(GoalActionModel, action_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
 
+    async def get_active(self, action_id: UUID, user_id: UUID) -> GoalAction | None:
+        stmt = select(GoalActionModel).where(
+            GoalActionModel.id == action_id,
+            GoalActionModel.user_id == user_id,
+            GoalActionModel.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        model = result.scalar_one_or_none()
+        return _to_domain(model) if model is not None else None
+
+    async def list_for_goal(self, goal_id: UUID, user_id: UUID) -> list[GoalAction]:
+        stmt = (
+            select(GoalActionModel)
+            .where(
+                GoalActionModel.goal_id == goal_id,
+                GoalActionModel.user_id == user_id,
+                GoalActionModel.deleted_at.is_(None),
+            )
+            .order_by(GoalActionModel.position, GoalActionModel.id)
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
+
     async def save(self, action: GoalAction) -> GoalAction:
         model = await self._session.get(GoalActionModel, action.id)
         if model is None:
             model = GoalActionModel(id=action.id, user_id=action.user_id)
             self._session.add(model)
-        model.goal_id = action.goal_id
-        model.title = action.title
-        model.kind = str(action.kind)
-        model.done = action.done
-        model.position = action.position
-        model.updated_at = action.updated_at
-        model.deleted_at = action.deleted_at
-        model.server_updated_at = action.server_updated_at
+        _apply_fields(model, action)
         await self._session.commit()
         return _to_domain(model)
+
+    async def save_many(self, actions: list[GoalAction]) -> list[GoalAction]:
+        if not actions:
+            return []
+        ids = [action.id for action in actions]
+        stmt = select(GoalActionModel).where(GoalActionModel.id.in_(ids))
+        result = await self._session.execute(stmt)
+        models_by_id = {model.id: model for model in result.scalars()}
+        saved_models: list[GoalActionModel] = []
+        for action in actions:
+            model = models_by_id.get(action.id)
+            if model is None:
+                model = GoalActionModel(id=action.id, user_id=action.user_id)
+                self._session.add(model)
+            _apply_fields(model, action)
+            saved_models.append(model)
+        await self._session.commit()
+        return [_to_domain(model) for model in saved_models]
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[GoalAction]:
         stmt = select(GoalActionModel).where(GoalActionModel.user_id == user_id)

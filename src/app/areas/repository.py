@@ -31,6 +31,25 @@ class SqlAlchemyAreaRepository:
         model = await self._session.get(AreaModel, area_id, with_for_update=True)
         return _to_domain(model) if model is not None else None
 
+    async def get_active(self, area_id: UUID, user_id: UUID) -> Area | None:
+        stmt = select(AreaModel).where(
+            AreaModel.id == area_id,
+            AreaModel.user_id == user_id,
+            AreaModel.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        model = result.scalar_one_or_none()
+        return _to_domain(model) if model is not None else None
+
+    async def list_active(self, user_id: UUID) -> list[Area]:
+        stmt = (
+            select(AreaModel)
+            .where(AreaModel.user_id == user_id, AreaModel.deleted_at.is_(None))
+            .order_by(AreaModel.position, AreaModel.id)
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
+
     async def exists_for_user(self, area_id: UUID, user_id: UUID) -> bool:
         stmt = select(AreaModel.id).where(AreaModel.id == area_id, AreaModel.user_id == user_id)
         result = await self._session.execute(stmt)

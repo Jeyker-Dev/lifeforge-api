@@ -4,10 +4,19 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
-from app.goals.domain import Goal, GoalStatus
+from app.goals.domain import (
+    MAX_GOAL_TITLE_LENGTH,
+    MAX_METRIC_UNIT_LENGTH,
+    Goal,
+    GoalStatus,
+)
 
-GoalTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-MetricUnit = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+GoalTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_GOAL_TITLE_LENGTH)
+]
+MetricUnit = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_METRIC_UNIT_LENGTH)
+]
 
 
 class GoalWrite(BaseModel):

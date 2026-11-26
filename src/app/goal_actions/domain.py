@@ -6,6 +6,8 @@ from uuid import UUID
 
 from app.sync import should_apply as should_apply
 
+MAX_ACTION_TITLE_LENGTH = 200
+
 
 class GoalActionKind(StrEnum):
     """Kind of action inside a goal's action plan."""
@@ -52,7 +54,13 @@ class GoalActionRepository(Protocol):
 
     async def get(self, action_id: UUID) -> GoalAction | None: ...
 
+    async def get_active(self, action_id: UUID, user_id: UUID) -> GoalAction | None: ...
+
+    async def list_for_goal(self, goal_id: UUID, user_id: UUID) -> list[GoalAction]: ...
+
     async def save(self, action: GoalAction) -> GoalAction: ...
+
+    async def save_many(self, actions: list[GoalAction]) -> list[GoalAction]: ...
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[GoalAction]: ...
 
@@ -61,3 +69,5 @@ class GoalLookup(Protocol):
     """Port to verify whether a goal belongs to a user."""
 
     async def exists_for_user(self, user_id: UUID, goal_id: UUID) -> bool: ...
+
+    async def active_exists_for_user(self, user_id: UUID, goal_id: UUID) -> bool: ...

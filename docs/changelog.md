@@ -2,6 +2,7 @@
 
 ## 2026-11-26
 
+- Servidor MCP en `/mcp` (`src/app/mcp/`, `src/app/main.py`, `src/app/config.py`, `mcp==2.3.0`): `MCPServer` sobre Streamable HTTP sin estado con respuestas JSON montado en FastAPI, verificación de tokens personales `lfk_...` con `ApiTokenVerifier` (rechaza JWTs, tokens revocados o ausentes con `401`), protección DNS rebinding configurable vía `MCP_ALLOWED_HOSTS`, 12 herramientas de áreas, metas y acciones reutilizando `AreaService`, `GoalService` y `GoalActionService` (borrado en cascada al eliminar una meta, actualizaciones parciales y marcas `updated_at`/`server_updated_at` con reloj del servidor). Documentado en `docs/areas/mcp.md` y tests en `tests/integration/mcp_test.py` y `tests/unit/app/mcp/auth_test.py`.
 - Tokens personales de API (`src/app/api_tokens/`, migración `migrations/versions/7b920e9432a3_create_api_tokens.py`, script `scripts/api_tokens.py` y [ADR-005](decisions/ADR-005-personal-api-tokens.md)): tokens `lfk_...` sin vencimiento almacenados solo como hash SHA-256 reutilizando `src/app/auth/tokens.py`, servicio con `create`, `list`, `revoke` y `verify` (actualiza `last_used_at`, rechaza revocados, desconocidos, malformados o sin usuario activo de forma uniforme sin loguear el token), CLI con subcomandos `create`, `list` y `revoke`, sin endpoints HTTP ni cambios en el flujo JWT. Tests unitarios en `tests/unit/app/api_tokens/` y de integración en `tests/integration/api_tokens_test.py` y `tests/integration/api_tokens_script_test.py`.
 
 ## 2026-11-25

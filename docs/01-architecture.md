@@ -4,6 +4,7 @@
 
 - Python 3.13, gestionado con uv (`uv python pin 3.13`).
 - FastAPI y Uvicorn.
+- Servidor MCP integrado en `/mcp` con el SDK oficial de Python (`mcp`, Streamable HTTP sin estado con respuestas JSON).
 - PostgreSQL 17, con SQLAlchemy 2.0 async (driver asyncpg) y Alembic para las migraciones. Ver [ADR-001](decisions/ADR-001-postgresql-sqlalchemy-async.md).
 - Autenticación: PyJWT (access token) y pwdlib con Argon2 (contraseñas). Ver [ADR-002](decisions/ADR-002-jwt-refresh-token-rotation.md).
 - Configuración: pydantic-settings, leída de variables de entorno.
@@ -75,6 +76,9 @@ src/app/
 │   ├── models.py            ApiTokenModel (SQLAlchemy)
 │   ├── repository.py        SqlAlchemyApiTokenRepository
 │   └── service.py           Casos de uso: create, list, revoke, verify (sin borde HTTP)
+├── mcp/
+│   ├── auth.py              ApiTokenVerifier (TokenVerifier sobre ApiTokenService.verify)
+│   └── server.py            MCPServer y herramientas de áreas, metas y acciones de meta
 └── health/
     └── api.py               Router: GET /health
 scripts/
@@ -121,8 +125,9 @@ Reglas entre capas:
 | PUT | `/goals/{goal_id}` | Bearer | Crea o edita una meta aplicando la regla de última edición |
 | GET | `/goal-actions` | Bearer | Devuelve las acciones de meta modificadas desde `since` (incluyendo borradas) |
 | PUT | `/goal-actions/{action_id}` | Bearer | Crea o edita una acción de meta aplicando la regla de última edición |
+| GET / POST / DELETE | `/mcp` | Bearer (`lfk_...`) | Endpoint Streamable HTTP del servidor MCP (áreas, metas y acciones) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md) y [areas/goal-actions.md](areas/goal-actions.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md) y [areas/mcp.md](areas/mcp.md).
 
 ## Decisiones
 
