@@ -42,6 +42,14 @@ Backend for LifeForge, the personal app for managing daily time around life goal
      -H "Authorization: Bearer <access_token>"
    ```
 
+4. Manage personal API tokens for MCP clients (`lfk_...`, shown once at creation, manually revocable):
+
+   ```bash
+   docker compose exec api python scripts/api_tokens.py create --email admin@example.com --name "Claude Code"
+   docker compose exec api python scripts/api_tokens.py list --email admin@example.com
+   docker compose exec api python scripts/api_tokens.py revoke --email admin@example.com --id <token-uuid>
+   ```
+
 ## Local Development
 
 Install Python dependencies (including dev tools) with `uv`:

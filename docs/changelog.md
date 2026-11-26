@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-26
+
+- Tokens personales de API (`src/app/api_tokens/`, migración `migrations/versions/7b920e9432a3_create_api_tokens.py`, script `scripts/api_tokens.py` y [ADR-005](decisions/ADR-005-personal-api-tokens.md)): tokens `lfk_...` sin vencimiento almacenados solo como hash SHA-256 reutilizando `src/app/auth/tokens.py`, servicio con `create`, `list`, `revoke` y `verify` (actualiza `last_used_at`, rechaza revocados, desconocidos, malformados o sin usuario activo de forma uniforme sin loguear el token), CLI con subcomandos `create`, `list` y `revoke`, sin endpoints HTTP ni cambios en el flujo JWT. Tests unitarios en `tests/unit/app/api_tokens/` y de integración en `tests/integration/api_tokens_test.py` y `tests/integration/api_tokens_script_test.py`.
+
 ## 2026-11-25
 
 - Recurso sincronizable `goal_actions` (`src/app/goal_actions/`, migración `migrations/versions/b46c91c94921_create_goal_actions.py`, verificación de pertenencia `exists_for_user` en `src/app/goals/`): `PUT /goal-actions/{id}` con regla de última edición (ADR-002) y validación de pertenencia de `goal_id` (422 si la meta no existe o es de otro usuario), `GET /goal-actions?since=` con cursor de servidor incluyendo borrados lógicos. Tests unitarios en `tests/unit/app/goal_actions/` y de integración en `tests/integration/goal_actions_sync_test.py`.

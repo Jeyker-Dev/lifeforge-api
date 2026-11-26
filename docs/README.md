@@ -11,6 +11,7 @@
 | [areas/goals.md](areas/goals.md) | Sincronización de metas por área: endpoints, reglas y límites |
 | [areas/goal-actions.md](areas/goal-actions.md) | Sincronización de acciones e hitos por meta: endpoints, reglas y límites |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
+| [areas/api-tokens.md](areas/api-tokens.md) | Tokens personales de API para clientes MCP: formato, reglas y CLI |
 | [areas/database.md](areas/database.md) | Tablas, reglas de migraciones y riesgos |
 | [areas/infrastructure.md](areas/infrastructure.md) | Variables de entorno, Docker, salud y comandos de calidad |
 | [areas/antigravity-build-prompt.md](areas/antigravity-build-prompt.md) | Prompt para construir la plantilla con Antigravity |
