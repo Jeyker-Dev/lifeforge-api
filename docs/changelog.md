@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-27
+
+- Herramientas MCP `create_area` y `update_area` (`src/app/mcp/server.py`, `src/app/areas/domain.py`, `src/app/areas/errors.py`, `src/app/areas/schemas.py`, `src/app/areas/service.py`): creación de áreas con UUID generado por el servidor al final de la lista (`position = max + 1` o `0`) y edición parcial de `name` y `color`, reutilizando `AreaService` con las mismas reglas de validación (`MAX_AREA_NAME_LENGTH`, `HEX_COLOR_PATTERN`) compartidas con los esquemas REST sin cambiar los endpoints existentes, paleta sugerida en las descripciones y marcas `updated_at`/`server_updated_at` del reloj del servidor. Documentado en `docs/areas/mcp.md` y tests en `tests/unit/app/areas/service_test.py` y `tests/integration/mcp_test.py`.
+
 ## 2026-11-26
 
 - Servidor MCP en `/mcp` (`src/app/mcp/`, `src/app/main.py`, `src/app/config.py`, `mcp==2.3.0`): `MCPServer` sobre Streamable HTTP sin estado con respuestas JSON montado en FastAPI, verificación de tokens personales `lfk_...` con `ApiTokenVerifier` (rechaza JWTs, tokens revocados o ausentes con `401`), protección DNS rebinding configurable vía `MCP_ALLOWED_HOSTS`, 12 herramientas de áreas, metas y acciones reutilizando `AreaService`, `GoalService` y `GoalActionService` (borrado en cascada al eliminar una meta, actualizaciones parciales y marcas `updated_at`/`server_updated_at` con reloj del servidor). Documentado en `docs/areas/mcp.md` y tests en `tests/integration/mcp_test.py` y `tests/unit/app/mcp/auth_test.py`.

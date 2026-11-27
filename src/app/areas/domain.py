@@ -5,6 +5,9 @@ from uuid import UUID
 
 from app.sync import should_apply as should_apply
 
+MAX_AREA_NAME_LENGTH = 60
+HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
+
 
 @dataclass(frozen=True, slots=True)
 class Area:

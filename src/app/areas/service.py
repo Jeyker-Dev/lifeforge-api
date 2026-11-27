@@ -1,10 +1,33 @@
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from app.areas.domain import Area, AreaEdit, AreaRepository, should_apply
-from app.areas.errors import AreaNotFound
+from app.areas.domain import (
+    HEX_COLOR_PATTERN,
+    MAX_AREA_NAME_LENGTH,
+    Area,
+    AreaEdit,
+    AreaRepository,
+    should_apply,
+)
+from app.areas.errors import AreaNotFound, InvalidAreaData
 from app.clock import Clock
+
+_HEX_COLOR_RE = re.compile(HEX_COLOR_PATTERN)
+
+
+def _validate_name(name: str) -> str:
+    cleaned = name.strip()
+    if not cleaned or len(cleaned) > MAX_AREA_NAME_LENGTH:
+        raise InvalidAreaData(f"name must be between 1 and {MAX_AREA_NAME_LENGTH} characters.")
+    return cleaned
+
+
+def _validate_color(color: str) -> str:
+    if _HEX_COLOR_RE.fullmatch(color) is None:
+        raise InvalidAreaData("color must be a valid #RRGGBB hex color.")
+    return color
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +68,49 @@ class AreaService:
     async def list_active(self, user_id: UUID) -> list[Area]:
         """Return non-deleted areas owned by `user_id`, ordered by position."""
         return await self._areas.list_active(user_id)
+
+    async def create(self, user_id: UUID, name: str, color: str) -> Area:
+        """Validate and create a new active area appended after the user's existing ones."""
+        cleaned_name = _validate_name(name)
+        validated_color = _validate_color(color)
+        existing = await self._areas.list_active(user_id)
+        next_position = max((area.position for area in existing), default=-1) + 1
+        now = self._clock.now()
+        return await self._areas.save(
+            Area(
+                id=uuid4(),
+                user_id=user_id,
+                name=cleaned_name,
+                color=validated_color,
+                position=next_position,
+                updated_at=now,
+                deleted_at=None,
+                server_updated_at=now,
+            )
+        )
+
+    async def update(
+        self,
+        user_id: UUID,
+        area_id: UUID,
+        *,
+        name: str | None = None,
+        color: str | None = None,
+    ) -> Area:
+        """Partially update an active area owned by `user_id`, keeping omitted fields."""
+        existing = await self.get_active(user_id, area_id)
+        new_name = _validate_name(name) if name is not None else existing.name
+        new_color = _validate_color(color) if color is not None else existing.color
+        now = self._clock.now()
+        return await self._areas.save(
+            replace(
+                existing,
+                name=new_name,
+                color=new_color,
+                updated_at=now,
+                server_updated_at=now,
+            )
+        )
 
     async def get_active(self, user_id: UUID, area_id: UUID) -> Area:
         """Return a non-deleted area owned by `user_id` or raise `AreaNotFound`."""
