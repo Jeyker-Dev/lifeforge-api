@@ -4,10 +4,12 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
-from app.areas.domain import Area
+from app.areas.domain import HEX_COLOR_PATTERN, MAX_AREA_NAME_LENGTH, Area
 
-AreaName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
-HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+AreaName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_AREA_NAME_LENGTH)
+]
+HexColor = Annotated[str, StringConstraints(pattern=HEX_COLOR_PATTERN)]
 
 
 class AreaWrite(BaseModel):

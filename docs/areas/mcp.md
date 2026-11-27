@@ -32,11 +32,13 @@ claude mcp add --transport http lifeforge-local http://localhost:8000/mcp \
 
 ## Herramientas disponibles
 
-Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `GoalService` y `GoalActionService` con sus validaciones y estampa `updated_at` y `server_updated_at` con el reloj del servidor para que los cambios bajen a la app móvil en el próximo pull (`GET /goals?since=`, `GET /goal-actions?since=`).
+Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `GoalService` y `GoalActionService` con sus validaciones y estampa `updated_at` y `server_updated_at` con el reloj del servidor para que los cambios bajen a la app móvil en el próximo pull (`GET /areas?since=`, `GET /goals?since=`, `GET /goal-actions?since=`).
 
 | Herramienta | Parámetros | Qué hace |
 |---|---|---|
 | `list_areas` | — | Lista las áreas activas del usuario ordenadas por `position` |
+| `create_area` | `name`, `color` | Crea un área activa al final (`position = max + 1` o `0`) con UUID generado por el servidor; sugiere la paleta de Forja cálida (`#E07A5F`, `#D4A373`, `#81B29A`, `#D98C9B`, `#A88BD9`) y acepta cualquier hex `#RRGGBB` |
+| `update_area` | `area_id`, `name?`, `color?` | Actualización parcial de un área activa: conserva los campos omitidos |
 | `list_goals` | `area_id?`, `status?` | Lista las metas activas del usuario filtradas por área o estado (`active` \| `completed`) |
 | `get_goal` | `goal_id` | Devuelve una meta activa junto con sus acciones activas ordenadas por `position` |
 | `create_goal` | `area_id`, `title`, `metric_current`, `metric_target`, `metric_unit`, `weekly_hours_target`, `why?`, `target_date?` | Crea una meta activa con UUID generado por el servidor |

@@ -109,6 +109,12 @@ async def _execute_tool[T](
         raise _translate_business_error(exc) from exc
 
 
+_AREA_PALETTE_HINT = (
+    "Suggested palette: Salud #E07A5F, Carrera #D4A373, Finanzas #81B29A, "
+    "Relaciones #D98C9B, Ocio #A88BD9 (any #RRGGBB hex color is accepted)."
+)
+
+
 def _register_area_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -> None:
     @mcp.tool(description="List the authenticated user's active life areas ordered by position.")
     async def list_areas() -> dict[str, Any]:
@@ -116,6 +122,31 @@ def _register_area_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -
             services_scope,
             lambda uid, svc: _list_areas_impl(uid, svc),
         )
+
+    @mcp.tool(description=f"Create a new active life area appended last. {_AREA_PALETTE_HINT}")
+    async def create_area(name: str, color: str) -> dict[str, Any]:
+        async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
+            area = await services.areas.create(user_id, name=name, color=color)
+            return _serialize_area(area)
+
+        return await _execute_tool(services_scope, _run)
+
+    @mcp.tool(
+        description=(
+            "Partially update an active life area (name and/or color); omitted fields keep their "
+            f"existing values. {_AREA_PALETTE_HINT}"
+        )
+    )
+    async def update_area(
+        area_id: UUID,
+        name: str | None = None,
+        color: str | None = None,
+    ) -> dict[str, Any]:
+        async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
+            area = await services.areas.update(user_id, area_id, name=name, color=color)
+            return _serialize_area(area)
+
+        return await _execute_tool(services_scope, _run)
 
 
 async def _list_areas_impl(user_id: UUID, services: McpServices) -> dict[str, Any]:

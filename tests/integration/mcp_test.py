@@ -242,6 +242,8 @@ async def test_mcp_auth_rejects_missing_revoked_and_jwt_tokens(
         tools = await session.list_tools()
         assert {tool.name for tool in tools.tools} == {
             "list_areas",
+            "create_area",
+            "update_area",
             "list_goals",
             "get_goal",
             "create_goal",
@@ -254,6 +256,10 @@ async def test_mcp_auth_rejects_missing_revoked_and_jwt_tokens(
             "reorder_actions",
             "delete_action",
         }
+        descriptions = {tool.name: tool.description or "" for tool in tools.tools}
+        for tool_name in ("create_area", "update_area"):
+            for hex_color in ("#E07A5F", "#D4A373", "#81B29A", "#D98C9B", "#A88BD9"):
+                assert hex_color in descriptions[tool_name]
 
 
 async def test_list_areas_and_list_goals_only_return_callers_active_data(
@@ -782,3 +788,180 @@ async def test_existing_rest_sync_endpoints_remain_unchanged(
         datetime.fromisoformat((await http.get("/goals", headers=headers)).json()["cursor"])
         == clock.current
     )
+
+
+async def test_create_area_appends_last_returns_id_and_appears_in_sync_pull(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        clock.current = T0 + timedelta(minutes=1)
+        first = await mcp.call_tool("create_area", {"name": "  Salud  ", "color": "#E07A5F"})
+        assert first.is_error is False
+        assert first.structured_content is not None
+        first_id = str(UUID(first.structured_content["id"]))
+        assert first.structured_content["name"] == "Salud"
+        assert first.structured_content["color"] == "#E07A5F"
+        assert first.structured_content["position"] == 0
+        assert datetime.fromisoformat(first.structured_content["updated_at"]) == clock.current
+
+        clock.current = T0 + timedelta(minutes=2)
+        second = await mcp.call_tool("create_area", {"name": "Carrera", "color": "#D4A373"})
+        assert second.is_error is False
+        assert second.structured_content is not None
+        second_id = str(UUID(second.structured_content["id"]))
+        assert second_id != first_id
+        assert second.structured_content["position"] == 1
+
+        listed = await mcp.call_tool("list_areas", {})
+        assert listed.structured_content is not None
+        assert [a["id"] for a in listed.structured_content["areas"]] == [first_id, second_id]
+
+    pull = await http.get("/areas", params={"since": T0.isoformat()}, headers=alice_http)
+    assert pull.status_code == 200
+    pulled = pull.json()["areas"]
+    assert [a["id"] for a in pulled] == [first_id, second_id]
+    assert [a["position"] for a in pulled] == [0, 1]
+    assert datetime.fromisoformat(pulled[1]["server_updated_at"]) == T0 + timedelta(minutes=2)
+
+
+async def test_update_area_partial_update_foreign_not_found_and_validation(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, bob_token, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+
+    async with _mcp_session(application, alice_token) as alice_mcp:
+        created = await alice_mcp.call_tool("create_area", {"name": "Finanzas", "color": "#81B29A"})
+        assert created.structured_content is not None
+        area_id = created.structured_content["id"]
+
+        clock.current = T0 + timedelta(minutes=1)
+        only_name = await alice_mcp.call_tool(
+            "update_area", {"area_id": area_id, "name": "Finanzas personales"}
+        )
+        assert only_name.is_error is False
+        assert only_name.structured_content is not None
+        assert only_name.structured_content["name"] == "Finanzas personales"
+        assert only_name.structured_content["color"] == "#81B29A"
+        assert only_name.structured_content["position"] == 0
+
+        clock.current = T0 + timedelta(minutes=2)
+        only_color = await alice_mcp.call_tool(
+            "update_area", {"area_id": area_id, "color": "#12AB34"}
+        )
+        assert only_color.is_error is False
+        assert only_color.structured_content is not None
+        assert only_color.structured_content["name"] == "Finanzas personales"
+        assert only_color.structured_content["color"] == "#12AB34"
+        assert only_color.structured_content["position"] == 0
+
+        for bad_call in (
+            ("create_area", {"name": "   ", "color": "#E07A5F"}),
+            ("create_area", {"name": "x" * 61, "color": "#E07A5F"}),
+            ("create_area", {"name": "Ocio", "color": "not-a-hex"}),
+            ("update_area", {"area_id": area_id, "name": ""}),
+            ("update_area", {"area_id": area_id, "name": "x" * 61}),
+            ("update_area", {"area_id": area_id, "color": "#12345"}),
+        ):
+            bad = await alice_mcp.call_tool(bad_call[0], bad_call[1])
+            assert bad.is_error is True
+            assert "traceback" not in _error_text(bad).lower()
+
+    async with _mcp_session(application, bob_token) as bob_mcp:
+        foreign = await bob_mcp.call_tool("update_area", {"area_id": area_id, "name": "Hijacked"})
+        missing = await bob_mcp.call_tool(
+            "update_area", {"area_id": str(uuid4()), "name": "Missing"}
+        )
+        for res in (foreign, missing):
+            msg = _error_text(res).lower()
+            assert "not found" in msg
+            assert "traceback" not in msg
+
+    pull = await http.get("/areas", headers=alice_http)
+    assert pull.status_code == 200
+    assert len(pull.json()["areas"]) == 1
+    assert pull.json()["areas"][0]["name"] == "Finanzas personales"
+    assert pull.json()["areas"][0]["color"] == "#12AB34"
+
+
+async def test_area_tools_require_auth_token(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    _, http, _, _, _, _, _ = mcp_env
+    headers = {"Accept": "application/json, text/event-stream"}
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "create_area", "arguments": {"name": "Salud", "color": "#E07A5F"}},
+    }
+
+    response = await http.post("/mcp", json=payload, headers=headers)
+
+    assert response.status_code == 401
+
+
+async def test_rest_put_areas_validation_and_responses_remain_unchanged(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    _, http, _, _, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    bob_http = await _jwt_headers(http, "bob@example.com")
+    area_id = str(uuid4())
+
+    created = await http.put(
+        f"/areas/{area_id}",
+        json={
+            "name": "  Salud  ",
+            "color": "#E07A5F",
+            "position": 0,
+            "updated_at": T0.isoformat(),
+            "deleted_at": None,
+        },
+        headers=alice_http,
+    )
+    assert created.status_code == 200
+    assert created.json() == {
+        "id": area_id,
+        "name": "Salud",
+        "color": "#E07A5F",
+        "position": 0,
+        "updated_at": T0.isoformat().replace("+00:00", "Z"),
+        "deleted_at": None,
+        "server_updated_at": T0.isoformat().replace("+00:00", "Z"),
+    }
+
+    foreign = await http.put(
+        f"/areas/{area_id}",
+        json={
+            "name": "Hijacked",
+            "color": "#111111",
+            "position": 0,
+            "updated_at": (T0 + timedelta(minutes=1)).isoformat(),
+            "deleted_at": None,
+        },
+        headers=bob_http,
+    )
+    assert foreign.status_code == 404
+    assert foreign.json() == {"detail": "Area not found"}
+
+    for bad_field, bad_value in (
+        ("name", "   "),
+        ("name", "x" * 61),
+        ("color", "red"),
+        ("position", -1),
+    ):
+        payload: dict[str, Any] = {
+            "name": "Salud",
+            "color": "#E07A5F",
+            "position": 0,
+            "updated_at": T0.isoformat(),
+            "deleted_at": None,
+        }
+        payload[bad_field] = bad_value
+        invalid = await http.put(f"/areas/{uuid4()}", json=payload, headers=alice_http)
+        assert invalid.status_code == 422
+        assert invalid.json()["detail"][0]["loc"] == ["body", bad_field]
