@@ -62,9 +62,31 @@ class FakeTimeBlockRepository:
             for b in self.blocks.values()
         )
 
+    async def list_future_for_goal(
+        self,
+        goal_id: UUID,
+        user_id: UUID,
+        *,
+        after: datetime,
+    ) -> list[TimeBlock]:
+        items = [
+            b
+            for b in self.blocks.values()
+            if b.user_id == user_id
+            and b.goal_id == goal_id
+            and b.deleted_at is None
+            and b.start_at > after
+        ]
+        return sorted(items, key=lambda b: (b.start_at, b.id))
+
     async def save(self, block: TimeBlock) -> TimeBlock:
         self.blocks[block.id] = block
         return block
+
+    async def save_many(self, blocks: list[TimeBlock]) -> list[TimeBlock]:
+        for block in blocks:
+            self.blocks[block.id] = block
+        return blocks
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[TimeBlock]:
         items = [
@@ -208,3 +230,59 @@ async def test_upsert_validates_goal_and_action_ownership_and_overlap() -> None:
             uuid4(),
             _protected_edit(start_at=T0 + timedelta(minutes=30), end_at=T0 + timedelta(hours=2)),
         )
+
+
+async def test_soft_delete_future_for_goal_only_deletes_active_future_blocks() -> None:
+    alice = uuid4()
+    goal_id = uuid4()
+    other_goal_id = uuid4()
+    repo = FakeTimeBlockRepository()
+    service = TimeBlockService(
+        blocks=repo,
+        goals=FakeGoalLookup({goal_id: alice, other_goal_id: alice}),
+        actions=FakeGoalActionLookup(),
+        clock=FakeClock(T0),
+    )
+
+    delete_at = T0 + timedelta(hours=2)
+    past_id = uuid4()
+    boundary_id = uuid4()
+    future_id = uuid4()
+    other_goal_future_id = uuid4()
+
+    await service.upsert(
+        alice, past_id, _goal_edit(goal_id, start_at=T0, end_at=T0 + timedelta(hours=1))
+    )
+    await service.upsert(
+        alice,
+        boundary_id,
+        _goal_edit(goal_id, start_at=delete_at, end_at=delete_at + timedelta(hours=1)),
+    )
+    await service.upsert(
+        alice,
+        future_id,
+        _goal_edit(
+            goal_id,
+            start_at=delete_at + timedelta(hours=1),
+            end_at=delete_at + timedelta(hours=2),
+        ),
+    )
+    await service.upsert(
+        alice,
+        other_goal_future_id,
+        _goal_edit(
+            other_goal_id,
+            start_at=delete_at + timedelta(hours=3),
+            end_at=delete_at + timedelta(hours=4),
+        ),
+    )
+
+    deleted = await service.soft_delete_future_for_goal(alice, goal_id, delete_at)
+
+    assert [b.id for b in deleted] == [future_id]
+    assert deleted[0].deleted_at == delete_at
+    assert deleted[0].updated_at == delete_at
+    assert deleted[0].server_updated_at == delete_at
+    assert repo.blocks[past_id].deleted_at is None
+    assert repo.blocks[boundary_id].deleted_at is None
+    assert repo.blocks[other_goal_future_id].deleted_at is None

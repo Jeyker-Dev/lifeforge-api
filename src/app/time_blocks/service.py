@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -124,6 +124,29 @@ class TimeBlockService:
                 server_updated_at=self._clock.now(),
             )
         )
+
+    async def soft_delete_future_for_goal(
+        self,
+        user_id: UUID,
+        goal_id: UUID,
+        deleted_at: datetime,
+    ) -> list[TimeBlock]:
+        """Soft-delete active future blocks (`start_at > deleted_at`) of `goal_id`."""
+        future = await self._blocks.list_future_for_goal(
+            goal_id=goal_id, user_id=user_id, after=deleted_at
+        )
+        if not future:
+            return []
+        deleted = [
+            replace(
+                block,
+                updated_at=deleted_at,
+                deleted_at=deleted_at,
+                server_updated_at=deleted_at,
+            )
+            for block in future
+        ]
+        return await self._blocks.save_many(deleted)
 
     async def exists_for_user(self, user_id: UUID, block_id: UUID) -> bool:
         """Return whether `block_id` exists and belongs to `user_id`."""

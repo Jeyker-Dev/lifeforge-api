@@ -90,7 +90,17 @@ class TimeBlockRepository(Protocol):
         exclude_block_id: UUID,
     ) -> bool: ...
 
+    async def list_future_for_goal(
+        self,
+        goal_id: UUID,
+        user_id: UUID,
+        *,
+        after: datetime,
+    ) -> list[TimeBlock]: ...
+
     async def save(self, block: TimeBlock) -> TimeBlock: ...
+
+    async def save_many(self, blocks: list[TimeBlock]) -> list[TimeBlock]: ...
 
     async def changed_since(self, user_id: UUID, since: datetime | None) -> list[TimeBlock]: ...
 

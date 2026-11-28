@@ -30,6 +30,8 @@ from app.health.api import router as health_router
 from app.mcp.auth import ApiTokenVerifier, TokenVerificationPort
 from app.mcp.server import McpServices, create_mcp_server
 from app.time_blocks.api import router as time_blocks_router
+from app.time_blocks.repository import SqlAlchemyTimeBlockRepository
+from app.time_blocks.service import TimeBlockService
 from app.time_entries.api import router as time_entries_router
 from app.users.api import router as users_router
 from app.users.repository import SqlAlchemyUserRepository
@@ -152,10 +154,17 @@ def create_app(
                 goals=goal_service,
                 clock=clock_instance,
             )
+            block_service = TimeBlockService(
+                blocks=SqlAlchemyTimeBlockRepository(session, tx=tx),
+                goals=goal_service,
+                actions=action_service,
+                clock=clock_instance,
+            )
             yield McpServices(
                 areas=area_service,
                 goals=goal_service,
                 actions=action_service,
+                blocks=block_service,
                 atomic=tx.atomic,
             )
 

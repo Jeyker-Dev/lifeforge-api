@@ -35,7 +35,7 @@ Los dos requieren `Authorization: Bearer <access_token>`.
 - Un bloque activo (`deleted_at = null`) con `kind = goal` exige una meta existente y no borrada del mismo usuario; en caso contrario responde `422` con `{"detail": "Goal not found"}`. Al sincronizar un borrado lógico (`deleted_at != null`) se admite que la meta ya tenga `deleted_at` para respetar el orden de sincronización `goals` → `time_blocks`.
 - Si se indica `goal_action_id`, la acción debe existir para el mismo usuario (`422` con `{"detail": "Goal action not found"}`) y pertenecer al mismo `goal_id` (`422` con `{"detail": "Goal action does not belong to goal"}`).
 - Dos bloques activos del mismo usuario y `date` no pueden solaparse (`start_at < other.end_at` y `end_at > other.start_at`); los bloques contiguos sí se permiten. Un solapamiento responde `409` con `{"detail": "Time block overlaps with an existing block"}` y no escribe nada.
-- La API no hace borrado en cascada desde `goals` hacia `time_blocks`: el cliente marca los bloques futuros con `deleted_at` y los sincroniza.
+- El endpoint de sincronización REST no hace borrado en cascada desde `goals` hacia `time_blocks`: el cliente marca los bloques futuros con `deleted_at` y los sincroniza. En cambio, la herramienta MCP `delete_goal` sí borra lógicamente los bloques futuros (`start_at > deleted_at`) de la meta en la misma transacción.
 - Un cuerpo inválido responde `422` y no escribe nada.
 
 ## Límites conocidos

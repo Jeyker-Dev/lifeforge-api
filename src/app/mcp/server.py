@@ -22,6 +22,7 @@ from app.goals.domain import Goal, GoalCreate, GoalPatch, GoalStatus
 from app.goals.errors import GoalAreaNotFound, GoalNotFound
 from app.goals.service import GoalService
 from app.mcp.auth import get_authenticated_user_id
+from app.time_blocks.service import TimeBlockService
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class McpServices:
     areas: AreaService
     goals: GoalService
     actions: GoalActionService
+    blocks: TimeBlockService
     atomic: Callable[[], AbstractAsyncContextManager[None]]
 
 
@@ -261,7 +263,9 @@ def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScope
 
         return await _execute_tool(services_scope, _run)
 
-    @mcp.tool(description="Soft-delete a goal and all of its active actions.")
+    @mcp.tool(
+        description="Soft-delete a goal, all of its active actions, and its future time blocks."
+    )
     async def delete_goal(goal_id: UUID) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
             async with services.atomic():
@@ -270,11 +274,15 @@ def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScope
                 deleted_actions = await services.actions.soft_delete_for_goal(
                     user_id, goal_id, deleted_at
                 )
+                deleted_blocks = await services.blocks.soft_delete_future_for_goal(
+                    user_id, goal_id, deleted_at
+                )
             return {
                 "id": str(deleted_goal.id),
                 "deleted_at": deleted_at.isoformat(),
                 "updated_at": deleted_goal.updated_at.isoformat(),
                 "deleted_actions_count": len(deleted_actions),
+                "deleted_blocks_count": len(deleted_blocks),
             }
 
         return await _execute_tool(services_scope, _run)

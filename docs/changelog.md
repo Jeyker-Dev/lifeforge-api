@@ -2,6 +2,7 @@
 
 ## 2026-11-28
 
+- Cascada de bloques futuros en MCP `delete_goal` (`src/app/mcp/server.py`, `src/app/main.py`, `src/app/time_blocks/`): al borrar una meta desde `/mcp`, la misma transacción borra lógicamente sus bloques activos con `start_at` posterior a la hora del servidor (`deleted_blocks_count`), conservando bloques pasados/en curso y todas las entradas de tiempo. Documentado en `docs/areas/mcp.md` y `docs/areas/time-blocks.md`; tests en `tests/unit/app/time_blocks/service_test.py` y `tests/integration/mcp_test.py`.
 - Recursos sincronizables `time_blocks` y `time_entries` (`src/app/time_blocks/`, `src/app/time_entries/`, migración `migrations/versions/b094dcc89286_create_time_blocks_and_time_entries.py`, lookup `get_goal_id_for_user` en `src/app/goal_actions/`): `PUT/GET /time-blocks` con regla de última edición (ADR-002), validación de meta activa del mismo usuario para bloques `goal`, pertenencia de `goal_action_id` a la misma meta y rechazo de solapamientos en la misma fecha (`409`); `PUT/GET /time-entries` inmutables salvo borrado lógico (`deleted_at`), reenvío idempotente, rechazo de ediciones (`409`) y solapamientos permitidos. Documentado en `docs/areas/time-blocks.md` y `docs/areas/time-entries.md`; tests unitarios y de integración en `tests/unit/app/time_blocks/`, `tests/unit/app/time_entries/`, `tests/integration/time_blocks_sync_test.py` y `tests/integration/time_entries_sync_test.py`.
 
 ## 2026-11-27
