@@ -199,6 +199,10 @@ class GoalActionService:
         ]
         return await self._actions.save_many(deleted)
 
+    async def get_goal_id_for_user(self, user_id: UUID, action_id: UUID) -> UUID | None:
+        """Return the owning goal ID if `action_id` belongs to `user_id`, else `None`."""
+        return await self._actions.get_goal_id_for_user(action_id=action_id, user_id=user_id)
+
     async def changes_since(self, user_id: UUID, since: datetime | None) -> GoalActionChanges:
         """Return goal actions stored after `since`, deleted ones included."""
         actions = await self._actions.changed_since(user_id, since)

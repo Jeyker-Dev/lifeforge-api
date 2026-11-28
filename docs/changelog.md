@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-28
+
+- Recursos sincronizables `time_blocks` y `time_entries` (`src/app/time_blocks/`, `src/app/time_entries/`, migración `migrations/versions/b094dcc89286_create_time_blocks_and_time_entries.py`, lookup `get_goal_id_for_user` en `src/app/goal_actions/`): `PUT/GET /time-blocks` con regla de última edición (ADR-002), validación de meta activa del mismo usuario para bloques `goal`, pertenencia de `goal_action_id` a la misma meta y rechazo de solapamientos en la misma fecha (`409`); `PUT/GET /time-entries` inmutables salvo borrado lógico (`deleted_at`), reenvío idempotente, rechazo de ediciones (`409`) y solapamientos permitidos. Documentado en `docs/areas/time-blocks.md` y `docs/areas/time-entries.md`; tests unitarios y de integración en `tests/unit/app/time_blocks/`, `tests/unit/app/time_entries/`, `tests/integration/time_blocks_sync_test.py` y `tests/integration/time_entries_sync_test.py`.
+
 ## 2026-11-27
 
 - Herramientas MCP `create_area` y `update_area` (`src/app/mcp/server.py`, `src/app/areas/domain.py`, `src/app/areas/errors.py`, `src/app/areas/schemas.py`, `src/app/areas/service.py`): creación de áreas con UUID generado por el servidor al final de la lista (`position = max + 1` o `0`) y edición parcial de `name` y `color`, reutilizando `AreaService` con las mismas reglas de validación (`MAX_AREA_NAME_LENGTH`, `HEX_COLOR_PATTERN`) compartidas con los esquemas REST sin cambiar los endpoints existentes, paleta sugerida en las descripciones y marcas `updated_at`/`server_updated_at` del reloj del servidor. Documentado en `docs/areas/mcp.md` y tests en `tests/unit/app/areas/service_test.py` y `tests/integration/mcp_test.py`.

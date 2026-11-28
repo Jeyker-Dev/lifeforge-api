@@ -31,6 +31,12 @@ class FakeGoalActionRepository:
             return None
         return action
 
+    async def get_goal_id_for_user(self, action_id: UUID, user_id: UUID) -> UUID | None:
+        action = self.actions.get(action_id)
+        if action is None or action.user_id != user_id:
+            return None
+        return action.goal_id
+
     async def list_for_goal(self, goal_id: UUID, user_id: UUID) -> list[GoalAction]:
         items = [
             a

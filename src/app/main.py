@@ -29,6 +29,8 @@ from app.goals.service import GoalService
 from app.health.api import router as health_router
 from app.mcp.auth import ApiTokenVerifier, TokenVerificationPort
 from app.mcp.server import McpServices, create_mcp_server
+from app.time_blocks.api import router as time_blocks_router
+from app.time_entries.api import router as time_entries_router
 from app.users.api import router as users_router
 from app.users.repository import SqlAlchemyUserRepository
 
@@ -177,6 +179,8 @@ def create_app(
     application.include_router(areas_router)
     application.include_router(goals_router)
     application.include_router(goal_actions_router)
+    application.include_router(time_blocks_router)
+    application.include_router(time_entries_router)
     application.router.routes.append(
         Route("/mcp", endpoint=mcp_app, methods=["GET", "POST", "DELETE"], include_in_schema=False)
     )
