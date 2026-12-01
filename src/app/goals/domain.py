@@ -31,9 +31,9 @@ class Goal:
     title: str
     why: str | None
     target_date: date | None
-    metric_current: float
-    metric_target: float
-    metric_unit: str
+    metric_current: float | None
+    metric_target: float | None
+    metric_unit: str | None
     weekly_hours_target: float
     status: GoalStatus
     updated_at: datetime
@@ -49,9 +49,9 @@ class GoalEdit:
     title: str
     why: str | None
     target_date: date | None
-    metric_current: float
-    metric_target: float
-    metric_unit: str
+    metric_current: float | None
+    metric_target: float | None
+    metric_unit: str | None
     weekly_hours_target: float
     status: GoalStatus
     updated_at: datetime
@@ -64,12 +64,12 @@ class GoalCreate:
 
     area_id: UUID
     title: str
-    why: str | None
-    target_date: date | None
-    metric_current: float
-    metric_target: float
-    metric_unit: str
     weekly_hours_target: float
+    why: str | None = None
+    target_date: date | None = None
+    metric_current: float | None = None
+    metric_target: float | None = None
+    metric_unit: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

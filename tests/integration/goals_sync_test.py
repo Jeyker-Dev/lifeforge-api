@@ -183,6 +183,85 @@ async def test_put_allows_null_optional_fields(api: tuple[AsyncClient, FakeClock
     assert body["target_date"] is None
 
 
+async def test_put_and_get_accept_and_return_null_metric_fields(
+    api: tuple[AsyncClient, FakeClock],
+) -> None:
+    client, _ = api
+    headers = await _auth(client)
+    area_id = await _create_area(client, headers)
+    goal_id = str(uuid4())
+
+    response = await client.put(
+        f"/goals/{goal_id}",
+        json=_payload(
+            area_id,
+            title="Conseguir un segundo trabajo",
+            metric_current=None,
+            metric_target=None,
+            metric_unit=None,
+        ),
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["metric_current"] is None
+    assert body["metric_target"] is None
+    assert body["metric_unit"] is None
+
+    listing = await client.get("/goals", headers=headers)
+    assert listing.status_code == 200
+    pulled = listing.json()["goals"]
+    assert len(pulled) == 1
+    assert pulled[0]["id"] == goal_id
+    assert pulled[0]["metric_current"] is None
+    assert pulled[0]["metric_target"] is None
+    assert pulled[0]["metric_unit"] is None
+
+
+async def test_put_accepts_omitted_metric_fields_as_null(
+    api: tuple[AsyncClient, FakeClock],
+) -> None:
+    client, _ = api
+    headers = await _auth(client)
+    area_id = await _create_area(client, headers)
+    goal_id = str(uuid4())
+    payload = _payload(area_id, title="Sin métrica")
+    del payload["metric_current"]
+    del payload["metric_target"]
+    del payload["metric_unit"]
+
+    response = await client.put(f"/goals/{goal_id}", json=payload, headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["metric_current"] is None
+    assert body["metric_target"] is None
+    assert body["metric_unit"] is None
+
+
+async def test_put_rejects_invalid_non_null_metric_fields_even_when_optional(
+    api: tuple[AsyncClient, FakeClock],
+) -> None:
+    client, _ = api
+    headers = await _auth(client)
+    area_id = await _create_area(client, headers)
+
+    bad_target = await client.put(
+        f"/goals/{uuid4()}",
+        json=_payload(area_id, metric_current=None, metric_target=0, metric_unit=None),
+        headers=headers,
+    )
+    assert bad_target.status_code == 422
+
+    bad_unit = await client.put(
+        f"/goals/{uuid4()}",
+        json=_payload(area_id, metric_current=None, metric_target=None, metric_unit="   "),
+        headers=headers,
+    )
+    assert bad_unit.status_code == 422
+
+
 async def test_newer_edit_replaces_the_stored_goal(api: tuple[AsyncClient, FakeClock]) -> None:
     client, clock = api
     headers = await _auth(client)
