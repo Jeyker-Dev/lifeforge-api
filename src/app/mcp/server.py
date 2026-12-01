@@ -186,16 +186,21 @@ def _register_goal_read_tools(mcp: MCPServer, services_scope: ServicesScopeFacto
 
 
 def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -> None:
-    @mcp.tool(description="Create a new active goal inside one of the user's life areas.")
+    @mcp.tool(
+        description=(
+            "Create a new active goal inside one of the user's life areas. "
+            "Metric fields (metric_current, metric_target, metric_unit) are optional."
+        )
+    )
     async def create_goal(  # noqa: PLR0913
         area_id: UUID,
         title: str,
-        metric_current: float,
-        metric_target: float,
-        metric_unit: str,
         weekly_hours_target: float,
         why: str | None = None,
         target_date: date | None = None,
+        metric_current: float | None = None,
+        metric_target: float | None = None,
+        metric_unit: str | None = None,
     ) -> dict[str, Any]:
         payload = GoalCreate(
             area_id=area_id,
@@ -215,7 +220,10 @@ def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeF
         return await _execute_tool(services_scope, _run)
 
     @mcp.tool(
-        description=("Partially update an active goal; omitted fields keep their existing values.")
+        description=(
+            "Partially update an active goal; omitted fields keep their existing values. "
+            "Metric fields are optional."
+        )
     )
     async def update_goal(  # noqa: PLR0913
         goal_id: UUID,
@@ -247,7 +255,11 @@ def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeF
 
 
 def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -> None:
-    @mcp.tool(description="Record current metric progress on an active goal.")
+    @mcp.tool(
+        description=(
+            "Record current metric progress on an active goal (rejects goals without a metric)."
+        )
+    )
     async def record_progress(goal_id: UUID, metric_current: float) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
             goal = await services.goals.record_progress(user_id, goal_id, metric_current)

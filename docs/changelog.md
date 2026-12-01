@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+
+- Métrica opcional en metas (Fase 1 T8, `src/app/goals/`, `src/app/mcp/server.py`, migración `migrations/versions/79ab9c24d8d9_make_goal_metric_columns_nullable.py`): `metric_current`, `metric_target` y `metric_unit` pasan a ser opcionales/nullable en el dominio, modelo, servicio, endpoints de sincronización `PUT/GET /goals` y herramientas MCP `create_goal` y `update_goal`; `record_progress` rechaza metas sin métrica. Documentado en `docs/areas/goals.md` y `docs/areas/mcp.md`; tests en `tests/integration/migrations_test.py`, `tests/unit/app/goals/service_test.py`, `tests/integration/goals_sync_test.py` y `tests/integration/mcp_test.py`.
+
 ## 2026-11-28
 
 - Cascada de bloques futuros en MCP `delete_goal` (`src/app/mcp/server.py`, `src/app/main.py`, `src/app/time_blocks/`): al borrar una meta desde `/mcp`, la misma transacción borra lógicamente sus bloques activos con `start_at` posterior a la hora del servidor (`deleted_blocks_count`), conservando bloques pasados/en curso y todas las entradas de tiempo. Documentado en `docs/areas/mcp.md` y `docs/areas/time-blocks.md`; tests en `tests/unit/app/time_blocks/service_test.py` y `tests/integration/mcp_test.py`.

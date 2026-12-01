@@ -417,6 +417,109 @@ async def test_goal_lifecycle_partial_update_and_sync_visibility(
     assert datetime.fromisoformat(goals[0]["server_updated_at"]) == T0 + timedelta(minutes=4)
 
 
+async def test_create_and_update_goal_without_metric_in_mcp(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        clock.current = T0 + timedelta(minutes=1)
+        created = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Conseguir un segundo trabajo",
+                "weekly_hours_target": 6,
+            },
+        )
+        assert created.is_error is False
+        assert created.structured_content is not None
+        goal_id = created.structured_content["id"]
+        assert created.structured_content["metric_current"] is None
+        assert created.structured_content["metric_target"] is None
+        assert created.structured_content["metric_unit"] is None
+
+        clock.current = T0 + timedelta(minutes=2)
+        updated = await mcp.call_tool(
+            "update_goal",
+            {"goal_id": goal_id, "title": "Conseguir segundo trabajo remoto"},
+        )
+        assert updated.is_error is False
+        assert updated.structured_content is not None
+        assert updated.structured_content["title"] == "Conseguir segundo trabajo remoto"
+        assert updated.structured_content["metric_current"] is None
+        assert updated.structured_content["metric_target"] is None
+        assert updated.structured_content["metric_unit"] is None
+
+        clock.current = T0 + timedelta(minutes=3)
+        added_metric = await mcp.call_tool(
+            "update_goal",
+            {
+                "goal_id": goal_id,
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "ofertas",
+            },
+        )
+        assert added_metric.is_error is False
+        assert added_metric.structured_content is not None
+        assert added_metric.structured_content["metric_current"] == 0.0
+        assert added_metric.structured_content["metric_target"] == 5.0
+        assert added_metric.structured_content["metric_unit"] == "ofertas"
+
+    pull = await http.get("/goals", headers=alice_http)
+    assert pull.status_code == 200
+    assert pull.json()["goals"][0]["metric_unit"] == "ofertas"
+
+
+async def test_record_progress_rejects_goal_without_metric_in_mcp(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        clock.current = T0 + timedelta(minutes=1)
+        created = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Conseguir un segundo trabajo",
+                "weekly_hours_target": 6,
+            },
+        )
+        assert created.is_error is False
+        assert created.structured_content is not None
+        goal_id = created.structured_content["id"]
+
+        clock.current = T0 + timedelta(minutes=2)
+        rejected = await mcp.call_tool(
+            "record_progress",
+            {"goal_id": goal_id, "metric_current": 1},
+        )
+        err = _error_text(rejected).lower()
+        assert "metric" in err
+        assert "traceback" not in err
+
+        fetched = await mcp.call_tool("get_goal", {"goal_id": goal_id})
+        assert fetched.is_error is False
+        assert fetched.structured_content is not None
+        assert fetched.structured_content["metric_current"] is None
+        assert fetched.structured_content["metric_target"] is None
+        assert fetched.structured_content["metric_unit"] is None
+
+    pull = await http.get("/goals", headers=alice_http)
+    assert pull.status_code == 200
+    pulled = pull.json()["goals"]
+    assert len(pulled) == 1
+    assert pulled[0]["metric_current"] is None
+    assert pulled[0]["metric_target"] is None
+    assert pulled[0]["metric_unit"] is None
+
+
 async def test_actions_append_partial_update_and_reorder(
     mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
 ) -> None:
