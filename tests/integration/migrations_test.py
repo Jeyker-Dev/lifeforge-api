@@ -1,10 +1,12 @@
 import asyncio
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, inspect
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import Connection, inspect, text
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.db import Base
 
@@ -94,3 +96,107 @@ async def test_initial_migration_creates_and_drops_auth_tables(
     finally:
         await engine.dispose()
         assert Base.metadata is not None
+
+
+async def _fetch_goal_metric(
+    conn: AsyncConnection,
+    goal_id: UUID,
+) -> tuple[float | None, float | None, str | None]:
+    row = (
+        await conn.execute(
+            text("SELECT metric_current, metric_target, metric_unit FROM goals WHERE id = :id"),
+            {"id": goal_id},
+        )
+    ).one()
+    return (row[0], row[1], row[2])
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_goals_metric_nullable_migration_preserves_rows_and_reverts(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    previous_revision = "b094dcc89286"
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, previous_revision)
+
+    engine = create_async_engine(test_database_url)
+    user_id = uuid4()
+    area_id = uuid4()
+    existing_goal_id = uuid4()
+    null_metric_goal_id = uuid4()
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    try:
+        async with engine.begin() as conn:
+            before_cols = await conn.run_sync(_get_columns, "goals")
+            assert before_cols["metric_current"]["nullable"] is False
+            assert before_cols["metric_target"]["nullable"] is False
+            assert before_cols["metric_unit"]["nullable"] is False
+
+            await conn.execute(
+                text(
+                    "INSERT INTO users "
+                    "(id, email, password_hash, is_active, created_at, updated_at) "
+                    "VALUES (:id, 'migr@example.com', 'hash', true, :now, :now)"
+                ),
+                {"id": user_id, "now": now},
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO areas "
+                    "(id, user_id, name, color, position, updated_at, server_updated_at) "
+                    "VALUES (:id, :user_id, 'Carrera', '#D4A373', 0, :now, :now)"
+                ),
+                {"id": area_id, "user_id": user_id, "now": now},
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO goals "
+                    "(id, user_id, area_id, title, metric_current, metric_target, metric_unit, "
+                    "weekly_hours_target, status, updated_at, server_updated_at) "
+                    "VALUES (:id, :user_id, :area_id, 'Conseguir trabajo', "
+                    "3.0, 10.0, 'entrevistas', 8.0, 'active', :now, :now)"
+                ),
+                {"id": existing_goal_id, "user_id": user_id, "area_id": area_id, "now": now},
+            )
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.begin() as conn:
+            after_cols = await conn.run_sync(_get_columns, "goals")
+            assert after_cols["metric_current"]["nullable"] is True
+            assert after_cols["metric_target"]["nullable"] is True
+            assert after_cols["metric_unit"]["nullable"] is True
+
+            assert await _fetch_goal_metric(conn, existing_goal_id) == (3.0, 10.0, "entrevistas")
+
+            await conn.execute(
+                text(
+                    "INSERT INTO goals "
+                    "(id, user_id, area_id, title, metric_current, metric_target, metric_unit, "
+                    "weekly_hours_target, status, updated_at, server_updated_at) "
+                    "VALUES (:id, :user_id, :area_id, 'Segundo trabajo', NULL, NULL, NULL, "
+                    "5.0, 'active', :now, :now)"
+                ),
+                {"id": null_metric_goal_id, "user_id": user_id, "area_id": area_id, "now": now},
+            )
+            assert await _fetch_goal_metric(conn, null_metric_goal_id) == (None, None, None)
+
+            await conn.execute(
+                text("DELETE FROM goals WHERE id = :id"),
+                {"id": null_metric_goal_id},
+            )
+
+        await asyncio.to_thread(command.downgrade, cfg, previous_revision)
+
+        async with engine.connect() as conn:
+            reverted_cols = await conn.run_sync(_get_columns, "goals")
+            assert reverted_cols["metric_current"]["nullable"] is False
+            assert reverted_cols["metric_target"]["nullable"] is False
+            assert reverted_cols["metric_unit"]["nullable"] is False
+
+            assert await _fetch_goal_metric(conn, existing_goal_id) == (3.0, 10.0, "entrevistas")
+
+        await asyncio.to_thread(command.downgrade, cfg, "base")
+    finally:
+        await engine.dispose()
