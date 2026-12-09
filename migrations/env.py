@@ -13,6 +13,8 @@ from app.config import get_settings
 from app.db import Base
 from app.goal_actions.models import GoalActionModel
 from app.goals.models import GoalModel
+from app.habit_checks.models import HabitCheckModel
+from app.habits.models import HabitModel
 from app.time_blocks.models import TimeBlockModel
 from app.time_entries.models import TimeEntryModel
 from app.users.models import UserModel
@@ -26,6 +28,8 @@ _MODELS = (
     ApiTokenModel,
     TimeBlockModel,
     TimeEntryModel,
+    HabitModel,
+    HabitCheckModel,
 )
 
 config = context.config
