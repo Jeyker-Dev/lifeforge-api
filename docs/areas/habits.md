@@ -29,6 +29,7 @@ Los dos requieren `Authorization: Bearer <access_token>`.
 - `server_updated_at` lo pone el servidor con su reloj y es lo que avanza el cursor de `GET`.
 - Un hábito de otro usuario responde `404` con `{"detail": "Habit not found"}` y no se modifica.
 - Un `goal_id` inexistente o de otro usuario responde `422` con `{"detail": "Goal not found"}` y no escribe nada. Una meta con `deleted_at` sigue siendo válida para conservar hábitos existentes y sincronizar ediciones o borrados en orden.
+- Borrar lógicamente una meta (`deleted_at` vía `PUT /goals/{id}` o herramienta MCP `delete_goal`) nunca borra sus hábitos ni sus check-ins en la API: `GET /habits` y `GET /habit-checks` los siguen devolviendo con sus datos intactos (la app móvil los oculta localmente).
 - Un cuerpo inválido responde `422` y no escribe nada.
 
 ## Límites conocidos

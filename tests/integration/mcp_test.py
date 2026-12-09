@@ -53,8 +53,8 @@ async def migrated_db_url(test_database_url: str, ensure_test_database: None) ->
         async with engine.begin() as conn:
             await conn.execute(
                 text(
-                    "TRUNCATE TABLE api_tokens, goal_actions, goals, areas, refresh_tokens, users "
-                    "CASCADE"
+                    "TRUNCATE TABLE api_tokens, habit_checks, habits, time_entries, time_blocks, "
+                    "goal_actions, goals, areas, refresh_tokens, users CASCADE"
                 )
             )
         yield test_database_url
@@ -62,8 +62,8 @@ async def migrated_db_url(test_database_url: str, ensure_test_database: None) ->
         async with engine.begin() as conn:
             await conn.execute(
                 text(
-                    "TRUNCATE TABLE api_tokens, goal_actions, goals, areas, refresh_tokens, users "
-                    "CASCADE"
+                    "TRUNCATE TABLE api_tokens, habit_checks, habits, time_entries, time_blocks, "
+                    "goal_actions, goals, areas, refresh_tokens, users CASCADE"
                 )
             )
         await engine.dispose()
@@ -856,6 +856,79 @@ async def test_delete_goal_soft_deletes_future_time_blocks_and_keeps_past_blocks
     }
     assert set(all_entries) == {entry_1_id, entry_2_id}
     assert all(e["deleted_at"] is None for e in all_entries.values())
+
+
+async def test_delete_goal_preserves_habits_and_habit_checks(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Salud")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        goal_res = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Dormir mejor",
+                "weekly_hours_target": 5,
+            },
+        )
+        assert goal_res.structured_content is not None
+        goal_id = goal_res.structured_content["id"]
+
+        habit_id = str(uuid4())
+        habit_resp = await http.put(
+            f"/habits/{habit_id}",
+            json={
+                "goal_id": goal_id,
+                "title": "Apagar pantallas a las 22:00",
+                "frequency_per_week": 6,
+                "reminder_time": "21:45",
+                "status": "active",
+                "updated_at": T0.isoformat(),
+                "deleted_at": None,
+            },
+            headers=alice_http,
+        )
+        assert habit_resp.status_code == 200
+
+        check_id = str(uuid4())
+        check_resp = await http.put(
+            f"/habit-checks/{check_id}",
+            json={
+                "habit_id": habit_id,
+                "date": "2026-11-26",
+                "updated_at": T0.isoformat(),
+                "deleted_at": None,
+            },
+            headers=alice_http,
+        )
+        assert check_resp.status_code == 200
+
+        clock.current = T0 + timedelta(minutes=2)
+        del_res = await mcp.call_tool("delete_goal", {"goal_id": goal_id})
+        assert del_res.is_error is False
+
+    goals_pull = await http.get("/goals", headers=alice_http)
+    assert goals_pull.status_code == 200
+    assert goals_pull.json()["goals"][0]["deleted_at"] is not None
+
+    habits_pull = await http.get("/habits", headers=alice_http)
+    assert habits_pull.status_code == 200
+    habits = habits_pull.json()["habits"]
+    assert len(habits) == 1
+    assert habits[0]["id"] == habit_id
+    assert habits[0]["title"] == "Apagar pantallas a las 22:00"
+    assert habits[0]["frequency_per_week"] == 6
+    assert habits[0]["reminder_time"] == "21:45"
+    assert habits[0]["status"] == "active"
+    assert habits[0]["deleted_at"] is None
+
+    checks_pull = await http.get("/habit-checks", headers=alice_http)
+    assert checks_pull.status_code == 200
+    assert [c["id"] for c in checks_pull.json()["habit_checks"]] == [check_id]
+    assert checks_pull.json()["habit_checks"][0]["deleted_at"] is None
 
 
 async def test_delete_goal_rolls_back_when_time_block_soft_delete_fails(

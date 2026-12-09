@@ -467,6 +467,102 @@ async def test_goal_belonging_to_another_user_or_missing_is_rejected_with_422(
     assert bob_listing.json()["habits"] == []
 
 
+async def test_soft_deleting_goal_does_not_delete_its_habits_and_preserves_data(
+    api: tuple[AsyncClient, FakeClock, str],
+) -> None:
+    client, clock, db_url = api
+    headers = await _auth(client)
+    goal_id, area_id = await _create_goal(client, headers)
+    habit_id = str(uuid4())
+    await client.put(
+        f"/habits/{habit_id}",
+        json=_payload(
+            goal_id,
+            title="Meditar 10 minutos",
+            frequency_per_week=5,
+            reminder_time="08:00",
+            status="active",
+        ),
+        headers=headers,
+    )
+    check_id = str(uuid4())
+    check_resp = await client.put(
+        f"/habit-checks/{check_id}",
+        json={
+            "habit_id": habit_id,
+            "date": "2026-12-09",
+            "updated_at": T0.isoformat(),
+            "deleted_at": None,
+        },
+        headers=headers,
+    )
+    assert check_resp.status_code == 200
+
+    deleted_at = T0 + timedelta(minutes=3)
+    clock.current = deleted_at
+    goal_delete = await client.put(
+        f"/goals/{goal_id}",
+        json={
+            "area_id": area_id,
+            "title": "Correr 10k",
+            "why": None,
+            "target_date": None,
+            "metric_current": 0,
+            "metric_target": 10,
+            "metric_unit": "km",
+            "weekly_hours_target": 4,
+            "status": "active",
+            "updated_at": deleted_at.isoformat(),
+            "deleted_at": deleted_at.isoformat(),
+        },
+        headers=headers,
+    )
+    assert goal_delete.status_code == 200
+    assert datetime.fromisoformat(goal_delete.json()["deleted_at"]) == deleted_at
+
+    habits_pull = await client.get("/habits", headers=headers)
+    assert habits_pull.status_code == 200
+    habits = habits_pull.json()["habits"]
+    assert len(habits) == 1
+    assert habits[0]["id"] == habit_id
+    assert habits[0]["goal_id"] == goal_id
+    assert habits[0]["title"] == "Meditar 10 minutos"
+    assert habits[0]["frequency_per_week"] == 5
+    assert habits[0]["reminder_time"] == "08:00"
+    assert habits[0]["status"] == "active"
+    assert habits[0]["deleted_at"] is None
+
+    checks_pull = await client.get("/habit-checks", headers=headers)
+    assert checks_pull.status_code == 200
+    assert [c["id"] for c in checks_pull.json()["habit_checks"]] == [check_id]
+    assert checks_pull.json()["habit_checks"][0]["deleted_at"] is None
+
+    row = await _fetch_habit_row(db_url, habit_id)
+    assert row is not None
+    assert row[7] is None
+
+
+async def test_soft_deleted_goal_still_accepts_habit_updates(
+    api: tuple[AsyncClient, FakeClock, str],
+) -> None:
+    client, clock, _ = api
+    headers = await _auth(client)
+    goal_id, _ = await _create_goal(client, headers, deleted_at=T0)
+    habit_id = str(uuid4())
+    clock.current = T0 + timedelta(minutes=1)
+
+    response = await client.put(
+        f"/habits/{habit_id}",
+        json=_payload(goal_id, title="Hábito en meta borrada", updated_at=clock.current),
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["goal_id"] == goal_id
+    assert response.json()["title"] == "Hábito en meta borrada"
+    assert response.json()["deleted_at"] is None
+
+
 async def test_goals_endpoints_remain_unchanged(
     api: tuple[AsyncClient, FakeClock, str],
 ) -> None:
