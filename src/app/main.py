@@ -8,6 +8,7 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.routing import Route
+from starlette.types import ASGIApp
 
 from app.api_tokens.repository import SqlAlchemyApiTokenRepository
 from app.api_tokens.service import ApiTokenService
@@ -26,6 +27,8 @@ from app.goal_actions.service import GoalActionService
 from app.goals.api import router as goals_router
 from app.goals.repository import SqlAlchemyGoalRepository
 from app.goals.service import GoalService
+from app.habit_checks.api import router as habit_checks_router
+from app.habits.api import router as habits_router
 from app.health.api import router as health_router
 from app.mcp.auth import ApiTokenVerifier, TokenVerificationPort
 from app.mcp.server import McpServices, create_mcp_server
@@ -84,6 +87,25 @@ async def _run_session_manager(
     finally:
         stop.set()
         await task
+
+
+def _register_routes(application: FastAPI, mcp_app: ASGIApp) -> None:
+    application.add_exception_handler(InvalidCredentials, _handle_invalid_credentials)
+    application.add_exception_handler(InvalidRefreshToken, _handle_invalid_refresh_token)
+    application.add_exception_handler(RefreshTokenReused, _handle_invalid_refresh_token)
+    application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(users_router)
+    application.include_router(areas_router)
+    application.include_router(goals_router)
+    application.include_router(goal_actions_router)
+    application.include_router(time_blocks_router)
+    application.include_router(time_entries_router)
+    application.include_router(habits_router)
+    application.include_router(habit_checks_router)
+    application.router.routes.append(
+        Route("/mcp", endpoint=mcp_app, methods=["GET", "POST", "DELETE"], include_in_schema=False)
+    )
 
 
 def create_app(
@@ -179,20 +201,7 @@ def create_app(
         transport_security=transport_security,
     )
 
-    application.add_exception_handler(InvalidCredentials, _handle_invalid_credentials)
-    application.add_exception_handler(InvalidRefreshToken, _handle_invalid_refresh_token)
-    application.add_exception_handler(RefreshTokenReused, _handle_invalid_refresh_token)
-    application.include_router(health_router)
-    application.include_router(auth_router)
-    application.include_router(users_router)
-    application.include_router(areas_router)
-    application.include_router(goals_router)
-    application.include_router(goal_actions_router)
-    application.include_router(time_blocks_router)
-    application.include_router(time_entries_router)
-    application.router.routes.append(
-        Route("/mcp", endpoint=mcp_app, methods=["GET", "POST", "DELETE"], include_in_schema=False)
-    )
+    _register_routes(application, mcp_app)
     return application
 
 
