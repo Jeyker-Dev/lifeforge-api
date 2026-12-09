@@ -19,9 +19,9 @@ Los dos requieren `Authorization: Bearer <access_token>`.
 | `title` | 1 a 200 caracteres, sin contar espacios al inicio o al final |
 | `why` | Texto opcional o `null` |
 | `target_date` | Fecha ISO (`YYYY-MM-DD`) opcional o `null` |
-| `metric_current` | Número ≥ 0 |
-| `metric_target` | Número > 0 |
-| `metric_unit` | 1 a 60 caracteres, sin contar espacios al inicio o al final |
+| `metric_current` | Número ≥ 0, opcional o `null` |
+| `metric_target` | Número > 0, opcional o `null` |
+| `metric_unit` | 1 a 60 caracteres sin contar espacios al inicio o al final, opcional o `null` |
 | `weekly_hours_target` | Número ≥ 0 |
 | `status` | `active` o `completed` |
 | `updated_at` | Fecha con zona horaria: momento de la edición en el cliente |

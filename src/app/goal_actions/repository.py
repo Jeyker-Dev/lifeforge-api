@@ -56,6 +56,14 @@ class SqlAlchemyGoalActionRepository:
         model = result.scalar_one_or_none()
         return _to_domain(model) if model is not None else None
 
+    async def get_goal_id_for_user(self, action_id: UUID, user_id: UUID) -> UUID | None:
+        stmt = select(GoalActionModel.goal_id).where(
+            GoalActionModel.id == action_id,
+            GoalActionModel.user_id == user_id,
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def list_for_goal(self, goal_id: UUID, user_id: UUID) -> list[GoalAction]:
         stmt = (
             select(GoalActionModel)

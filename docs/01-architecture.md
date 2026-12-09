@@ -51,6 +51,22 @@ src/app/
 │   ├── service.py           Casos de uso de sincronización de acciones de metas
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /goal-actions, PUT /goal-actions/{action_id}
+├── time_blocks/
+│   ├── domain.py            TimeBlock, TimeBlockEdit, TimeBlockKind, ProtectedBlockKind y puertos
+│   ├── errors.py            TimeBlockNotFound, TimeBlockGoalNotFound, TimeBlockGoalActionNotFound, TimeBlockGoalActionMismatch, TimeBlockOverlap, InvalidTimeBlockData
+│   ├── models.py            TimeBlockModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyTimeBlockRepository
+│   ├── service.py           Casos de uso de sincronización y validación de bloques de tiempo
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /time-blocks, PUT /time-blocks/{block_id}
+├── time_entries/
+│   ├── domain.py            TimeEntry, TimeEntryWriteData, matches_immutable_fields y puertos
+│   ├── errors.py            TimeEntryNotFound, TimeEntryGoalNotFound, TimeEntryBlockNotFound, TimeEntryImmutable, InvalidTimeEntryData
+│   ├── models.py            TimeEntryModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyTimeEntryRepository
+│   ├── service.py           Casos de uso de sincronización de registros de tiempo inmutables
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /time-entries, PUT /time-entries/{entry_id}
 ├── users/
 │   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
@@ -125,9 +141,13 @@ Reglas entre capas:
 | PUT | `/goals/{goal_id}` | Bearer | Crea o edita una meta aplicando la regla de última edición |
 | GET | `/goal-actions` | Bearer | Devuelve las acciones de meta modificadas desde `since` (incluyendo borradas) |
 | PUT | `/goal-actions/{action_id}` | Bearer | Crea o edita una acción de meta aplicando la regla de última edición |
+| GET | `/time-blocks` | Bearer | Devuelve los bloques de tiempo modificados desde `since` (incluyendo borrados) |
+| PUT | `/time-blocks/{block_id}` | Bearer | Crea o edita un bloque de tiempo validando meta, acción y no solapamiento |
+| GET | `/time-entries` | Bearer | Devuelve los registros de tiempo modificados desde `since` (incluyendo borrados) |
+| PUT | `/time-entries/{entry_id}` | Bearer | Crea un registro de tiempo inmutable, lo borra lógicamente o responde idempotente |
 | GET / POST / DELETE | `/mcp` | Bearer (`lfk_...`) | Endpoint Streamable HTTP del servidor MCP (áreas, metas y acciones) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md) y [areas/mcp.md](areas/mcp.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md), [areas/time-blocks.md](areas/time-blocks.md), [areas/time-entries.md](areas/time-entries.md) y [areas/mcp.md](areas/mcp.md).
 
 ## Decisiones
 

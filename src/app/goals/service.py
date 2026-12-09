@@ -104,9 +104,21 @@ class GoalService:
         if not await self._areas.active_exists_for_user(user_id=user_id, area_id=data.area_id):
             raise GoalAreaNotFound(f"Area {data.area_id} not found.")
         title = _validate_non_empty(data.title, "title", MAX_GOAL_TITLE_LENGTH)
-        metric_unit = _validate_non_empty(data.metric_unit, "metric_unit", MAX_METRIC_UNIT_LENGTH)
-        metric_current = _validate_non_negative(data.metric_current, "metric_current")
-        metric_target = _validate_positive(data.metric_target, "metric_target")
+        metric_unit = (
+            _validate_non_empty(data.metric_unit, "metric_unit", MAX_METRIC_UNIT_LENGTH)
+            if data.metric_unit is not None
+            else None
+        )
+        metric_current = (
+            _validate_non_negative(data.metric_current, "metric_current")
+            if data.metric_current is not None
+            else None
+        )
+        metric_target = (
+            _validate_positive(data.metric_target, "metric_target")
+            if data.metric_target is not None
+            else None
+        )
         weekly_hours = _validate_non_negative(data.weekly_hours_target, "weekly_hours_target")
         now = self._clock.now()
         return await self._goals.save(
@@ -131,6 +143,9 @@ class GoalService:
     async def update(self, user_id: UUID, goal_id: UUID, patch: GoalPatch) -> Goal:
         """Partially update an active goal owned by `user_id`, keeping omitted fields."""
         existing = await self.get_active(user_id, goal_id)
+        return await self._apply_patch(user_id, existing, patch)
+
+    async def _apply_patch(self, user_id: UUID, existing: Goal, patch: GoalPatch) -> Goal:
         area_id = existing.area_id
         if patch.area_id is not None:
             if not await self._areas.active_exists_for_user(user_id=user_id, area_id=patch.area_id):
@@ -183,7 +198,10 @@ class GoalService:
 
     async def record_progress(self, user_id: UUID, goal_id: UUID, metric_current: float) -> Goal:
         """Update only `metric_current` on an active goal and stamp server time."""
-        return await self.update(user_id, goal_id, GoalPatch(metric_current=metric_current))
+        existing = await self.get_active(user_id, goal_id)
+        if existing.metric_target is None or existing.metric_unit is None:
+            raise InvalidGoalData("Cannot record progress on a goal without a metric.")
+        return await self._apply_patch(user_id, existing, GoalPatch(metric_current=metric_current))
 
     async def set_status(self, user_id: UUID, goal_id: UUID, status: GoalStatus) -> Goal:
         """Set a goal's status (`active` or `completed`) and stamp server time."""

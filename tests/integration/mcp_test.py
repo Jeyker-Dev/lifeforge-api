@@ -25,6 +25,7 @@ from app.config import Settings
 from app.db import create_engine, create_session_factory
 from app.goal_actions.repository import SqlAlchemyGoalActionRepository
 from app.main import create_app
+from app.time_blocks.repository import SqlAlchemyTimeBlockRepository
 from app.users.repository import SqlAlchemyUserRepository
 
 TEST_JWT_SECRET = "test-secret-key-with-at-least-32-chars"
@@ -416,6 +417,109 @@ async def test_goal_lifecycle_partial_update_and_sync_visibility(
     assert datetime.fromisoformat(goals[0]["server_updated_at"]) == T0 + timedelta(minutes=4)
 
 
+async def test_create_and_update_goal_without_metric_in_mcp(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        clock.current = T0 + timedelta(minutes=1)
+        created = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Conseguir un segundo trabajo",
+                "weekly_hours_target": 6,
+            },
+        )
+        assert created.is_error is False
+        assert created.structured_content is not None
+        goal_id = created.structured_content["id"]
+        assert created.structured_content["metric_current"] is None
+        assert created.structured_content["metric_target"] is None
+        assert created.structured_content["metric_unit"] is None
+
+        clock.current = T0 + timedelta(minutes=2)
+        updated = await mcp.call_tool(
+            "update_goal",
+            {"goal_id": goal_id, "title": "Conseguir segundo trabajo remoto"},
+        )
+        assert updated.is_error is False
+        assert updated.structured_content is not None
+        assert updated.structured_content["title"] == "Conseguir segundo trabajo remoto"
+        assert updated.structured_content["metric_current"] is None
+        assert updated.structured_content["metric_target"] is None
+        assert updated.structured_content["metric_unit"] is None
+
+        clock.current = T0 + timedelta(minutes=3)
+        added_metric = await mcp.call_tool(
+            "update_goal",
+            {
+                "goal_id": goal_id,
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "ofertas",
+            },
+        )
+        assert added_metric.is_error is False
+        assert added_metric.structured_content is not None
+        assert added_metric.structured_content["metric_current"] == 0.0
+        assert added_metric.structured_content["metric_target"] == 5.0
+        assert added_metric.structured_content["metric_unit"] == "ofertas"
+
+    pull = await http.get("/goals", headers=alice_http)
+    assert pull.status_code == 200
+    assert pull.json()["goals"][0]["metric_unit"] == "ofertas"
+
+
+async def test_record_progress_rejects_goal_without_metric_in_mcp(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        clock.current = T0 + timedelta(minutes=1)
+        created = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Conseguir un segundo trabajo",
+                "weekly_hours_target": 6,
+            },
+        )
+        assert created.is_error is False
+        assert created.structured_content is not None
+        goal_id = created.structured_content["id"]
+
+        clock.current = T0 + timedelta(minutes=2)
+        rejected = await mcp.call_tool(
+            "record_progress",
+            {"goal_id": goal_id, "metric_current": 1},
+        )
+        err = _error_text(rejected).lower()
+        assert "metric" in err
+        assert "traceback" not in err
+
+        fetched = await mcp.call_tool("get_goal", {"goal_id": goal_id})
+        assert fetched.is_error is False
+        assert fetched.structured_content is not None
+        assert fetched.structured_content["metric_current"] is None
+        assert fetched.structured_content["metric_target"] is None
+        assert fetched.structured_content["metric_unit"] is None
+
+    pull = await http.get("/goals", headers=alice_http)
+    assert pull.status_code == 200
+    pulled = pull.json()["goals"]
+    assert len(pulled) == 1
+    assert pulled[0]["metric_current"] is None
+    assert pulled[0]["metric_target"] is None
+    assert pulled[0]["metric_unit"] is None
+
+
 async def test_actions_append_partial_update_and_reorder(
     mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
 ) -> None:
@@ -594,6 +698,217 @@ async def test_delete_goal_rolls_back_when_action_soft_delete_fails(
     assert actions_pull.status_code == 200
     assert goals_pull.json()["goals"][0]["deleted_at"] is None
     assert all(a["deleted_at"] is None for a in actions_pull.json()["goal_actions"])
+
+
+async def _put_time_block(
+    http: AsyncClient,
+    headers: dict[str, str],
+    *,
+    start_at: datetime,
+    **overrides: Any,
+) -> str:
+    block_id = str(uuid4())
+    payload: dict[str, Any] = {
+        "date": start_at.date().isoformat(),
+        "start_at": start_at.isoformat(),
+        "end_at": (start_at + timedelta(minutes=30)).isoformat(),
+        "kind": "goal",
+        "goal_id": None,
+        "goal_action_id": None,
+        "protected_kind": None,
+        "title": "Block",
+        "note": None,
+        "updated_at": T0.isoformat(),
+        "deleted_at": None,
+    }
+    payload.update(overrides)
+    response = await http.put(f"/time-blocks/{block_id}", json=payload, headers=headers)
+    assert response.status_code == 200
+    return block_id
+
+
+async def _put_time_entry(
+    http: AsyncClient,
+    headers: dict[str, str],
+    *,
+    started_at: datetime,
+    **overrides: Any,
+) -> str:
+    entry_id = str(uuid4())
+    payload: dict[str, Any] = {
+        "started_at": started_at.isoformat(),
+        "ended_at": (started_at + timedelta(minutes=25)).isoformat(),
+        "goal_id": None,
+        "block_id": None,
+        "updated_at": T0.isoformat(),
+        "deleted_at": None,
+    }
+    payload.update(overrides)
+    response = await http.put(f"/time-entries/{entry_id}", json=payload, headers=headers)
+    assert response.status_code == 200
+    return entry_id
+
+
+async def test_delete_goal_soft_deletes_future_time_blocks_and_keeps_past_blocks_and_entries(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+    delete_time = T0 + timedelta(minutes=2)
+
+    async with _mcp_session(application, alice_token) as mcp:
+        g1 = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Target Goal",
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "tasks",
+                "weekly_hours_target": 5,
+            },
+        )
+        g2 = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Other Goal",
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "tasks",
+                "weekly_hours_target": 5,
+            },
+        )
+        assert g1.structured_content is not None and g2.structured_content is not None
+        goal_a, goal_b = g1.structured_content["id"], g2.structured_content["id"]
+
+        past_id = await _put_time_block(
+            http, alice_http, start_at=T0 - timedelta(hours=2), goal_id=goal_a
+        )
+        current_id = await _put_time_block(http, alice_http, start_at=delete_time, goal_id=goal_a)
+        future_1_id = await _put_time_block(
+            http, alice_http, start_at=T0 + timedelta(hours=2), goal_id=goal_a
+        )
+        future_2_id = await _put_time_block(
+            http, alice_http, start_at=T0 + timedelta(hours=4), goal_id=goal_a
+        )
+        earlier_del = T0 + timedelta(seconds=30)
+        already_deleted_id = await _put_time_block(
+            http,
+            alice_http,
+            start_at=T0 + timedelta(hours=6),
+            goal_id=goal_a,
+            updated_at=earlier_del.isoformat(),
+            deleted_at=earlier_del.isoformat(),
+        )
+        other_goal_block_id = await _put_time_block(
+            http, alice_http, start_at=T0 + timedelta(hours=8), goal_id=goal_b
+        )
+        protected_id = await _put_time_block(
+            http,
+            alice_http,
+            start_at=T0 + timedelta(hours=10),
+            kind="protected",
+            protected_kind="rest",
+        )
+        entry_1_id = await _put_time_entry(
+            http, alice_http, started_at=T0 - timedelta(hours=2), goal_id=goal_a, block_id=past_id
+        )
+        entry_2_id = await _put_time_entry(
+            http,
+            alice_http,
+            started_at=T0 - timedelta(hours=1),
+            goal_id=goal_a,
+            block_id=future_1_id,
+        )
+
+        cursor_before = (await http.get("/time-blocks", headers=alice_http)).json()["cursor"]
+        clock.current = delete_time
+        del_res = await mcp.call_tool("delete_goal", {"goal_id": goal_a})
+
+    assert del_res.is_error is False
+    assert del_res.structured_content is not None
+    assert del_res.structured_content["deleted_blocks_count"] == 2
+
+    delta_blocks = (
+        await http.get("/time-blocks", params={"since": cursor_before}, headers=alice_http)
+    ).json()["time_blocks"]
+    assert {b["id"] for b in delta_blocks} == {future_1_id, future_2_id}
+    for block in delta_blocks:
+        assert datetime.fromisoformat(block["deleted_at"]) == delete_time
+        assert datetime.fromisoformat(block["updated_at"]) == delete_time
+        assert datetime.fromisoformat(block["server_updated_at"]) == delete_time
+
+    all_blocks = {
+        b["id"]: b
+        for b in (await http.get("/time-blocks", headers=alice_http)).json()["time_blocks"]
+    }
+    assert all_blocks[past_id]["deleted_at"] is None
+    assert all_blocks[current_id]["deleted_at"] is None
+    assert datetime.fromisoformat(all_blocks[already_deleted_id]["deleted_at"]) == earlier_del
+    assert all_blocks[other_goal_block_id]["deleted_at"] is None
+    assert all_blocks[protected_id]["deleted_at"] is None
+
+    all_entries = {
+        e["id"]: e
+        for e in (await http.get("/time-entries", headers=alice_http)).json()["time_entries"]
+    }
+    assert set(all_entries) == {entry_1_id, entry_2_id}
+    assert all(e["deleted_at"] is None for e in all_entries.values())
+
+
+async def test_delete_goal_rolls_back_when_time_block_soft_delete_fails(
+    mcp_env: tuple[FastAPI, AsyncClient, FakeClock, str, str, UUID, UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    application, http, clock, alice_token, _, _, _ = mcp_env
+    alice_http = await _jwt_headers(http, "alice@example.com")
+    area_id = await _create_area(http, alice_http, name="Carrera")
+
+    async with _mcp_session(application, alice_token) as mcp:
+        goal_res = await mcp.call_tool(
+            "create_goal",
+            {
+                "area_id": area_id,
+                "title": "Atomic Blocks Goal",
+                "metric_current": 0,
+                "metric_target": 5,
+                "metric_unit": "tasks",
+                "weekly_hours_target": 4,
+            },
+        )
+        assert goal_res.structured_content is not None
+        goal_id = goal_res.structured_content["id"]
+        await mcp.call_tool("add_action", {"goal_id": goal_id, "title": "A1", "kind": "task"})
+        future_id = await _put_time_block(
+            http, alice_http, start_at=T0 + timedelta(hours=3), goal_id=goal_id
+        )
+
+        async def _fail_save_many(
+            _self: SqlAlchemyTimeBlockRepository,
+            _blocks: list[Any],
+        ) -> list[Any]:
+            raise RuntimeError("simulated block write failure")
+
+        clock.current = T0 + timedelta(minutes=1)
+        with monkeypatch.context() as patched:
+            patched.setattr(
+                SqlAlchemyTimeBlockRepository, "save_many", _fail_save_many, raising=False
+            )
+            failed = await mcp.call_tool("delete_goal", {"goal_id": goal_id})
+
+        assert failed.is_error is True
+        assert "traceback" not in _error_text(failed).lower()
+        assert "simulated block write failure" not in _error_text(failed)
+
+    assert (await http.get("/goals", headers=alice_http)).json()["goals"][0]["deleted_at"] is None
+    assert (await http.get("/goal-actions", headers=alice_http)).json()["goal_actions"][0][
+        "deleted_at"
+    ] is None
+    blocks = (await http.get("/time-blocks", headers=alice_http)).json()["time_blocks"]
+    assert [b["id"] for b in blocks] == [future_id]
+    assert blocks[0]["deleted_at"] is None
 
 
 async def test_foreign_ids_return_not_found_and_validation_errors_are_clean(

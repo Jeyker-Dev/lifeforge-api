@@ -22,6 +22,7 @@ from app.goals.domain import Goal, GoalCreate, GoalPatch, GoalStatus
 from app.goals.errors import GoalAreaNotFound, GoalNotFound
 from app.goals.service import GoalService
 from app.mcp.auth import get_authenticated_user_id
+from app.time_blocks.service import TimeBlockService
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class McpServices:
     areas: AreaService
     goals: GoalService
     actions: GoalActionService
+    blocks: TimeBlockService
     atomic: Callable[[], AbstractAsyncContextManager[None]]
 
 
@@ -184,16 +186,21 @@ def _register_goal_read_tools(mcp: MCPServer, services_scope: ServicesScopeFacto
 
 
 def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -> None:
-    @mcp.tool(description="Create a new active goal inside one of the user's life areas.")
+    @mcp.tool(
+        description=(
+            "Create a new active goal inside one of the user's life areas. "
+            "Metric fields (metric_current, metric_target, metric_unit) are optional."
+        )
+    )
     async def create_goal(  # noqa: PLR0913
         area_id: UUID,
         title: str,
-        metric_current: float,
-        metric_target: float,
-        metric_unit: str,
         weekly_hours_target: float,
         why: str | None = None,
         target_date: date | None = None,
+        metric_current: float | None = None,
+        metric_target: float | None = None,
+        metric_unit: str | None = None,
     ) -> dict[str, Any]:
         payload = GoalCreate(
             area_id=area_id,
@@ -213,7 +220,10 @@ def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeF
         return await _execute_tool(services_scope, _run)
 
     @mcp.tool(
-        description=("Partially update an active goal; omitted fields keep their existing values.")
+        description=(
+            "Partially update an active goal; omitted fields keep their existing values. "
+            "Metric fields are optional."
+        )
     )
     async def update_goal(  # noqa: PLR0913
         goal_id: UUID,
@@ -245,7 +255,11 @@ def _register_goal_mutation_tools(mcp: MCPServer, services_scope: ServicesScopeF
 
 
 def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScopeFactory) -> None:
-    @mcp.tool(description="Record current metric progress on an active goal.")
+    @mcp.tool(
+        description=(
+            "Record current metric progress on an active goal (rejects goals without a metric)."
+        )
+    )
     async def record_progress(goal_id: UUID, metric_current: float) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
             goal = await services.goals.record_progress(user_id, goal_id, metric_current)
@@ -261,7 +275,9 @@ def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScope
 
         return await _execute_tool(services_scope, _run)
 
-    @mcp.tool(description="Soft-delete a goal and all of its active actions.")
+    @mcp.tool(
+        description="Soft-delete a goal, all of its active actions, and its future time blocks."
+    )
     async def delete_goal(goal_id: UUID) -> dict[str, Any]:
         async def _run(user_id: UUID, services: McpServices) -> dict[str, Any]:
             async with services.atomic():
@@ -270,11 +286,15 @@ def _register_goal_lifecycle_tools(mcp: MCPServer, services_scope: ServicesScope
                 deleted_actions = await services.actions.soft_delete_for_goal(
                     user_id, goal_id, deleted_at
                 )
+                deleted_blocks = await services.blocks.soft_delete_future_for_goal(
+                    user_id, goal_id, deleted_at
+                )
             return {
                 "id": str(deleted_goal.id),
                 "deleted_at": deleted_at.isoformat(),
                 "updated_at": deleted_goal.updated_at.isoformat(),
                 "deleted_actions_count": len(deleted_actions),
+                "deleted_blocks_count": len(deleted_blocks),
             }
 
         return await _execute_tool(services_scope, _run)

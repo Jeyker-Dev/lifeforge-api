@@ -26,9 +26,9 @@ class GoalWrite(BaseModel):
     title: GoalTitle
     why: str | None = None
     target_date: date | None = None
-    metric_current: float = Field(ge=0, allow_inf_nan=False)
-    metric_target: float = Field(gt=0, allow_inf_nan=False)
-    metric_unit: MetricUnit
+    metric_current: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    metric_target: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    metric_unit: MetricUnit | None = None
     weekly_hours_target: float = Field(ge=0, allow_inf_nan=False)
     status: GoalStatus
     updated_at: AwareDatetime
@@ -43,9 +43,9 @@ class GoalResponse(BaseModel):
     title: str
     why: str | None
     target_date: date | None
-    metric_current: float
-    metric_target: float
-    metric_unit: str
+    metric_current: float | None
+    metric_target: float | None
+    metric_unit: str | None
     weekly_hours_target: float
     status: GoalStatus
     updated_at: datetime

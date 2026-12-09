@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01
+
+- Métrica opcional en metas (Fase 1 T8, `src/app/goals/`, `src/app/mcp/server.py`, migración `migrations/versions/79ab9c24d8d9_make_goal_metric_columns_nullable.py`): `metric_current`, `metric_target` y `metric_unit` pasan a ser opcionales/nullable en el dominio, modelo, servicio, endpoints de sincronización `PUT/GET /goals` y herramientas MCP `create_goal` y `update_goal`; `record_progress` rechaza metas sin métrica. Documentado en `docs/areas/goals.md` y `docs/areas/mcp.md`; tests en `tests/integration/migrations_test.py`, `tests/unit/app/goals/service_test.py`, `tests/integration/goals_sync_test.py` y `tests/integration/mcp_test.py`.
+
+## 2026-11-28
+
+- Cascada de bloques futuros en MCP `delete_goal` (`src/app/mcp/server.py`, `src/app/main.py`, `src/app/time_blocks/`): al borrar una meta desde `/mcp`, la misma transacción borra lógicamente sus bloques activos con `start_at` posterior a la hora del servidor (`deleted_blocks_count`), conservando bloques pasados/en curso y todas las entradas de tiempo. Documentado en `docs/areas/mcp.md` y `docs/areas/time-blocks.md`; tests en `tests/unit/app/time_blocks/service_test.py` y `tests/integration/mcp_test.py`.
+- Recursos sincronizables `time_blocks` y `time_entries` (`src/app/time_blocks/`, `src/app/time_entries/`, migración `migrations/versions/b094dcc89286_create_time_blocks_and_time_entries.py`, lookup `get_goal_id_for_user` en `src/app/goal_actions/`): `PUT/GET /time-blocks` con regla de última edición (ADR-002), validación de meta activa del mismo usuario para bloques `goal`, pertenencia de `goal_action_id` a la misma meta y rechazo de solapamientos en la misma fecha (`409`); `PUT/GET /time-entries` inmutables salvo borrado lógico (`deleted_at`), reenvío idempotente, rechazo de ediciones (`409`) y solapamientos permitidos. Documentado en `docs/areas/time-blocks.md` y `docs/areas/time-entries.md`; tests unitarios y de integración en `tests/unit/app/time_blocks/`, `tests/unit/app/time_entries/`, `tests/integration/time_blocks_sync_test.py` y `tests/integration/time_entries_sync_test.py`.
+
 ## 2026-11-27
 
 - Herramientas MCP `create_area` y `update_area` (`src/app/mcp/server.py`, `src/app/areas/domain.py`, `src/app/areas/errors.py`, `src/app/areas/schemas.py`, `src/app/areas/service.py`): creación de áreas con UUID generado por el servidor al final de la lista (`position = max + 1` o `0`) y edición parcial de `name` y `color`, reutilizando `AreaService` con las mismas reglas de validación (`MAX_AREA_NAME_LENGTH`, `HEX_COLOR_PATTERN`) compartidas con los esquemas REST sin cambiar los endpoints existentes, paleta sugerida en las descripciones y marcas `updated_at`/`server_updated_at` del reloj del servidor. Documentado en `docs/areas/mcp.md` y tests en `tests/unit/app/areas/service_test.py` y `tests/integration/mcp_test.py`.

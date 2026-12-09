@@ -293,3 +293,116 @@ async def test_create_and_update_validate_goal_fields() -> None:
 
     with pytest.raises(InvalidGoalData):
         await service.record_progress(user_id, created.id, -1)
+
+
+async def test_upsert_accepts_goal_without_metric() -> None:
+    user_id = uuid4()
+    area_id = uuid4()
+    goal_id = uuid4()
+    service = GoalService(
+        goals=FakeGoalRepository(),
+        areas=FakeAreaLookup({area_id: user_id}),
+        clock=FakeClock(T0),
+    )
+
+    saved = await service.upsert(
+        user_id,
+        goal_id,
+        GoalEdit(
+            area_id=area_id,
+            title="Conseguir un segundo trabajo",
+            why=None,
+            target_date=None,
+            metric_current=None,
+            metric_target=None,
+            metric_unit=None,
+            weekly_hours_target=6.0,
+            status=GoalStatus.ACTIVE,
+            updated_at=T0,
+            deleted_at=None,
+        ),
+    )
+
+    assert saved.metric_current is None
+    assert saved.metric_target is None
+    assert saved.metric_unit is None
+
+
+async def test_create_and_update_goal_without_metric() -> None:
+    user_id = uuid4()
+    area_id = uuid4()
+    clock = FakeClock(T0)
+    service = GoalService(
+        goals=FakeGoalRepository(),
+        areas=FakeAreaLookup({area_id: user_id}),
+        clock=clock,
+    )
+
+    created = await service.create(
+        user_id,
+        GoalCreate(
+            area_id=area_id,
+            title="Conseguir un segundo trabajo",
+            why=None,
+            target_date=None,
+            metric_current=None,
+            metric_target=None,
+            metric_unit=None,
+            weekly_hours_target=6.0,
+        ),
+    )
+    assert created.metric_current is None
+    assert created.metric_target is None
+    assert created.metric_unit is None
+
+    clock.current = T0 + timedelta(minutes=1)
+    updated_title = await service.update(
+        user_id,
+        created.id,
+        GoalPatch(title="Conseguir segundo trabajo remoto"),
+    )
+    assert updated_title.title == "Conseguir segundo trabajo remoto"
+    assert updated_title.metric_current is None
+    assert updated_title.metric_target is None
+    assert updated_title.metric_unit is None
+
+    clock.current = T0 + timedelta(minutes=2)
+    with_metric = await service.update(
+        user_id,
+        created.id,
+        GoalPatch(metric_current=1, metric_target=5, metric_unit="ofertas"),
+    )
+    assert with_metric.metric_current == 1.0
+    assert with_metric.metric_target == 5.0
+    assert with_metric.metric_unit == "ofertas"
+
+
+async def test_record_progress_rejects_goal_without_metric() -> None:
+    user_id = uuid4()
+    area_id = uuid4()
+    service = GoalService(
+        goals=FakeGoalRepository(),
+        areas=FakeAreaLookup({area_id: user_id}),
+        clock=FakeClock(T0),
+    )
+    created = await service.create(
+        user_id,
+        GoalCreate(
+            area_id=area_id,
+            title="Conseguir un segundo trabajo",
+            why=None,
+            target_date=None,
+            metric_current=None,
+            metric_target=None,
+            metric_unit=None,
+            weekly_hours_target=6.0,
+        ),
+    )
+
+    with pytest.raises(InvalidGoalData, match="without a metric"):
+        await service.record_progress(user_id, created.id, 1.0)
+
+    stored = await service.get_active(user_id, created.id)
+    assert stored.metric_current is None
+    assert stored.metric_target is None
+    assert stored.metric_unit is None

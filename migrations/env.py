@@ -13,6 +13,8 @@ from app.config import get_settings
 from app.db import Base
 from app.goal_actions.models import GoalActionModel
 from app.goals.models import GoalModel
+from app.time_blocks.models import TimeBlockModel
+from app.time_entries.models import TimeEntryModel
 from app.users.models import UserModel
 
 _MODELS = (
@@ -22,6 +24,8 @@ _MODELS = (
     GoalModel,
     GoalActionModel,
     ApiTokenModel,
+    TimeBlockModel,
+    TimeEntryModel,
 )
 
 config = context.config

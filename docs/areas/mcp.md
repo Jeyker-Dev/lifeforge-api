@@ -32,7 +32,7 @@ claude mcp add --transport http lifeforge-local http://localhost:8000/mcp \
 
 ## Herramientas disponibles
 
-Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `GoalService` y `GoalActionService` con sus validaciones y estampa `updated_at` y `server_updated_at` con el reloj del servidor para que los cambios bajen a la app móvil en el próximo pull (`GET /areas?since=`, `GET /goals?since=`, `GET /goal-actions?since=`).
+Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `GoalService`, `GoalActionService` y `TimeBlockService` con sus validaciones y estampa `updated_at` y `server_updated_at` con el reloj del servidor para que los cambios bajen a la app móvil en el próximo pull (`GET /areas?since=`, `GET /goals?since=`, `GET /goal-actions?since=`, `GET /time-blocks?since=`).
 
 | Herramienta | Parámetros | Qué hace |
 |---|---|---|
@@ -41,11 +41,11 @@ Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `
 | `update_area` | `area_id`, `name?`, `color?` | Actualización parcial de un área activa: conserva los campos omitidos |
 | `list_goals` | `area_id?`, `status?` | Lista las metas activas del usuario filtradas por área o estado (`active` \| `completed`) |
 | `get_goal` | `goal_id` | Devuelve una meta activa junto con sus acciones activas ordenadas por `position` |
-| `create_goal` | `area_id`, `title`, `metric_current`, `metric_target`, `metric_unit`, `weekly_hours_target`, `why?`, `target_date?` | Crea una meta activa con UUID generado por el servidor |
-| `update_goal` | `goal_id`, `area_id?`, `title?`, `why?`, `target_date?`, `metric_current?`, `metric_target?`, `metric_unit?`, `weekly_hours_target?` | Actualización parcial: conserva los campos omitidos |
-| `record_progress` | `goal_id`, `metric_current` | Actualiza el avance métrico actual de una meta |
+| `create_goal` | `area_id`, `title`, `weekly_hours_target`, `why?`, `target_date?`, `metric_current?`, `metric_target?`, `metric_unit?` | Crea una meta activa con UUID generado por el servidor (la métrica es opcional) |
+| `update_goal` | `goal_id`, `area_id?`, `title?`, `why?`, `target_date?`, `metric_current?`, `metric_target?`, `metric_unit?`, `weekly_hours_target?` | Actualización parcial: conserva los campos omitidos (la métrica es opcional) |
+| `record_progress` | `goal_id`, `metric_current` | Actualiza el avance métrico actual de una meta; falla si la meta no tiene métrica |
 | `set_goal_status` | `goal_id`, `status` | Cambia el estado de una meta a `active` o `completed` |
-| `delete_goal` | `goal_id` | Borra lógicamente la meta y en cascada todas sus acciones activas |
+| `delete_goal` | `goal_id` | Borra lógicamente la meta, todas sus acciones activas y sus bloques de tiempo futuros (`start_at > deleted_at`, hora del servidor) en una misma transacción; conserva bloques pasados y todas las entradas de tiempo |
 | `add_action` | `goal_id`, `title`, `kind` | Agrega una acción (`task` \| `milestone`) al final del plan de la meta |
 | `update_action` | `action_id`, `title?`, `kind?`, `done?` | Actualización parcial de una acción activa |
 | `reorder_actions` | `goal_id`, `ordered_ids` | Reordena todas las acciones activas de la meta según `ordered_ids` |
