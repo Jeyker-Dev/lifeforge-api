@@ -45,7 +45,7 @@ Cada llamada abre su propia sesión de base de datos, reutiliza `AreaService`, `
 | `update_goal` | `goal_id`, `area_id?`, `title?`, `why?`, `target_date?`, `metric_current?`, `metric_target?`, `metric_unit?`, `weekly_hours_target?` | Actualización parcial: conserva los campos omitidos (la métrica es opcional) |
 | `record_progress` | `goal_id`, `metric_current` | Actualiza el avance métrico actual de una meta; falla si la meta no tiene métrica |
 | `set_goal_status` | `goal_id`, `status` | Cambia el estado de una meta a `active` o `completed` |
-| `delete_goal` | `goal_id` | Borra lógicamente la meta, todas sus acciones activas y sus bloques de tiempo futuros (`start_at > deleted_at`, hora del servidor) en una misma transacción; conserva bloques pasados y todas las entradas de tiempo |
+| `delete_goal` | `goal_id` | Borra lógicamente la meta, todas sus acciones activas y sus bloques de tiempo futuros (`start_at > deleted_at`, hora del servidor) en una misma transacción; conserva bloques pasados, todas las entradas de tiempo, los hábitos y sus check-ins |
 | `add_action` | `goal_id`, `title`, `kind` | Agrega una acción (`task` \| `milestone`) al final del plan de la meta |
 | `update_action` | `action_id`, `title?`, `kind?`, `done?` | Actualización parcial de una acción activa |
 | `reorder_actions` | `goal_id`, `ordered_ids` | Reordena todas las acciones activas de la meta según `ordered_ids` |

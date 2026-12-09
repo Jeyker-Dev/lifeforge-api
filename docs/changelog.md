@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-09
+
+- Conservación de hábitos al borrar lógicamente una meta (Fase 3 T2, S7): ni `PUT /goals/{id}` con `deleted_at` ni MCP `delete_goal` borran los hábitos ni check-ins asociados; `GET /habits` y `GET /habit-checks` los siguen devolviendo con sus datos intactos y `PUT /habits/{id}` continúa aceptando ediciones para metas borradas del mismo usuario. Documentado en `docs/areas/habits.md` y `docs/areas/mcp.md`; tests en `tests/integration/habits_sync_test.py` y `tests/integration/mcp_test.py`.
+- Recursos sincronizables `habits` y `habit_checks` (Fase 3 T1, S2, S3, S6, `src/app/habits/`, `src/app/habit_checks/`, migración `migrations/versions/596014cb147d_create_habits_and_habit_checks.py`): `PUT/GET /habits` con regla de última edición (ADR-002), frecuencia semanal (1 a 7), `reminder_time` opcional en formato `HH:mm`, estado `active`/`paused` y validación de pertenencia de `goal_id`; `PUT/GET /habit-checks` con regla de última edición, restricción única sobre `(habit_id, date)` (rechaza duplicados con distinto `id` con `409`) y cursor de servidor incluyendo borrados lógicos. Documentado en `docs/areas/habits.md` y `docs/areas/habit-checks.md`; tests en `tests/integration/migrations_test.py`, `tests/unit/app/habits/service_test.py`, `tests/unit/app/habit_checks/service_test.py`, `tests/integration/habits_sync_test.py` y `tests/integration/habit_checks_sync_test.py`.
+
 ## 2026-12-01
 
 - Métrica opcional en metas (Fase 1 T8, `src/app/goals/`, `src/app/mcp/server.py`, migración `migrations/versions/79ab9c24d8d9_make_goal_metric_columns_nullable.py`): `metric_current`, `metric_target` y `metric_unit` pasan a ser opcionales/nullable en el dominio, modelo, servicio, endpoints de sincronización `PUT/GET /goals` y herramientas MCP `create_goal` y `update_goal`; `record_progress` rechaza metas sin métrica. Documentado en `docs/areas/goals.md` y `docs/areas/mcp.md`; tests en `tests/integration/migrations_test.py`, `tests/unit/app/goals/service_test.py`, `tests/integration/goals_sync_test.py` y `tests/integration/mcp_test.py`.

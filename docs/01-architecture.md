@@ -67,6 +67,22 @@ src/app/
 │   ├── service.py           Casos de uso de sincronización de registros de tiempo inmutables
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /time-entries, PUT /time-entries/{entry_id}
+├── habits/
+│   ├── domain.py            Habit, HabitEdit, HabitStatus y puertos HabitRepository / GoalLookup
+│   ├── errors.py            HabitNotFound, HabitGoalNotFound, InvalidHabitData
+│   ├── models.py            HabitModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyHabitRepository
+│   ├── service.py           Casos de uso de sincronización de hábitos
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /habits, PUT /habits/{habit_id}
+├── habit_checks/
+│   ├── domain.py            HabitCheck, HabitCheckEdit y puertos HabitCheckRepository / HabitLookup
+│   ├── errors.py            HabitCheckNotFound, HabitCheckHabitNotFound, HabitCheckAlreadyExists
+│   ├── models.py            HabitCheckModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyHabitCheckRepository
+│   ├── service.py           Casos de uso de sincronización de check-ins diarios
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /habit-checks, PUT /habit-checks/{check_id}
 ├── users/
 │   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
@@ -145,9 +161,13 @@ Reglas entre capas:
 | PUT | `/time-blocks/{block_id}` | Bearer | Crea o edita un bloque de tiempo validando meta, acción y no solapamiento |
 | GET | `/time-entries` | Bearer | Devuelve los registros de tiempo modificados desde `since` (incluyendo borrados) |
 | PUT | `/time-entries/{entry_id}` | Bearer | Crea un registro de tiempo inmutable, lo borra lógicamente o responde idempotente |
+| GET | `/habits` | Bearer | Devuelve los hábitos modificados desde `since` (incluyendo borrados) |
+| PUT | `/habits/{habit_id}` | Bearer | Crea o edita un hábito aplicando la regla de última edición |
+| GET | `/habit-checks` | Bearer | Devuelve los check-ins modificados desde `since` (incluyendo borrados) |
+| PUT | `/habit-checks/{check_id}` | Bearer | Crea o edita un check-in diario aplicando la regla de última edición |
 | GET / POST / DELETE | `/mcp` | Bearer (`lfk_...`) | Endpoint Streamable HTTP del servidor MCP (áreas, metas y acciones) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md), [areas/time-blocks.md](areas/time-blocks.md), [areas/time-entries.md](areas/time-entries.md) y [areas/mcp.md](areas/mcp.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md), [areas/time-blocks.md](areas/time-blocks.md), [areas/time-entries.md](areas/time-entries.md), [areas/habits.md](areas/habits.md), [areas/habit-checks.md](areas/habit-checks.md) y [areas/mcp.md](areas/mcp.md).
 
 ## Decisiones
 
