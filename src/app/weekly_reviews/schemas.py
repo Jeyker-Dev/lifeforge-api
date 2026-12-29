@@ -3,7 +3,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.weekly_reviews.domain import MAX_LESSON_LENGTH, NeglectedArea, WeeklyReview
 
@@ -26,6 +33,13 @@ class WeeklyReviewWrite(BaseModel):
     lesson: Lesson | None = None
     updated_at: AwareDatetime
     deleted_at: AwareDatetime | None = None
+
+    @field_validator("week_start")
+    @classmethod
+    def _monday_only(cls, value: calendar_date) -> calendar_date:
+        if value.weekday() != 0:
+            raise ValueError("week_start must be a Monday.")
+        return value
 
     @model_validator(mode="after")
     def _unique_areas(self) -> "WeeklyReviewWrite":

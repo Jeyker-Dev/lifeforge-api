@@ -248,6 +248,7 @@ async def test_second_review_for_the_same_week_is_a_conflict(
         {"neglected_areas": [{"area_id": str(uuid4()), "reason": "bored"}]},
         {"lesson": "x" * 2001},
         {"week_start": "not-a-date"},
+        {"week_start": "2026-12-22"},
         {
             "neglected_areas": [
                 {"area_id": "00000000-0000-0000-0000-000000000001", "reason": "other"},
