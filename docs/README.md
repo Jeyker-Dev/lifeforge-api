@@ -14,6 +14,7 @@
 | [areas/time-entries.md](areas/time-entries.md) | Sincronización de registros de tiempo real inmutables: endpoints, reglas y límites |
 | [areas/habits.md](areas/habits.md) | Sincronización de hábitos recurrentes por meta: endpoints, reglas y límites |
 | [areas/habit-checks.md](areas/habit-checks.md) | Sincronización de check-ins diarios de hábitos: endpoints, reglas y límites |
+| [areas/weekly-reviews.md](areas/weekly-reviews.md) | Sincronización de revisiones semanales: endpoints, reglas y límites |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
 | [areas/api-tokens.md](areas/api-tokens.md) | Tokens personales de API para clientes MCP: formato, reglas y CLI |
 | [areas/mcp.md](areas/mcp.md) | Servidor MCP en `/mcp`: herramientas, autenticación `lfk_...` y conexión de clientes |

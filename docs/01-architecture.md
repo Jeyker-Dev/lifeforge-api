@@ -83,6 +83,14 @@ src/app/
 │   ├── service.py           Casos de uso de sincronización de check-ins diarios
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /habit-checks, PUT /habit-checks/{check_id}
+├── weekly_reviews/
+│   ├── domain.py            WeeklyReview, WeeklyReviewEdit, NeglectedArea y el puerto WeeklyReviewRepository
+│   ├── errors.py            WeeklyReviewNotFound, WeeklyReviewAlreadyExists
+│   ├── models.py            WeeklyReviewModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyWeeklyReviewRepository
+│   ├── service.py           Casos de uso de sincronización de revisiones semanales
+│   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
+│   └── api.py               Router: GET /weekly-reviews, PUT /weekly-reviews/{review_id}
 ├── users/
 │   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
@@ -165,9 +173,11 @@ Reglas entre capas:
 | PUT | `/habits/{habit_id}` | Bearer | Crea o edita un hábito aplicando la regla de última edición |
 | GET | `/habit-checks` | Bearer | Devuelve los check-ins modificados desde `since` (incluyendo borrados) |
 | PUT | `/habit-checks/{check_id}` | Bearer | Crea o edita un check-in diario aplicando la regla de última edición |
+| GET | `/weekly-reviews` | Bearer | Devuelve las revisiones semanales modificadas desde `since` (incluyendo borradas) |
+| PUT | `/weekly-reviews/{review_id}` | Bearer | Crea o edita la revisión de una semana aplicando la regla de última edición |
 | GET / POST / DELETE | `/mcp` | Bearer (`lfk_...`) | Endpoint Streamable HTTP del servidor MCP (áreas, metas y acciones) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md), [areas/time-blocks.md](areas/time-blocks.md), [areas/time-entries.md](areas/time-entries.md), [areas/habits.md](areas/habits.md), [areas/habit-checks.md](areas/habit-checks.md) y [areas/mcp.md](areas/mcp.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/areas.md](areas/areas.md), [areas/goals.md](areas/goals.md), [areas/goal-actions.md](areas/goal-actions.md), [areas/time-blocks.md](areas/time-blocks.md), [areas/time-entries.md](areas/time-entries.md), [areas/habits.md](areas/habits.md), [areas/habit-checks.md](areas/habit-checks.md), [areas/weekly-reviews.md](areas/weekly-reviews.md) y [areas/mcp.md](areas/mcp.md).
 
 ## Decisiones
 

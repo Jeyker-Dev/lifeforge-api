@@ -18,6 +18,7 @@ from app.habits.models import HabitModel
 from app.time_blocks.models import TimeBlockModel
 from app.time_entries.models import TimeEntryModel
 from app.users.models import UserModel
+from app.weekly_reviews.models import WeeklyReviewModel
 
 _MODELS = (
     UserModel,
@@ -30,6 +31,7 @@ _MODELS = (
     TimeEntryModel,
     HabitModel,
     HabitCheckModel,
+    WeeklyReviewModel,
 )
 
 config = context.config

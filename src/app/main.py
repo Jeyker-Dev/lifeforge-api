@@ -38,6 +38,7 @@ from app.time_blocks.service import TimeBlockService
 from app.time_entries.api import router as time_entries_router
 from app.users.api import router as users_router
 from app.users.repository import SqlAlchemyUserRepository
+from app.weekly_reviews.api import router as weekly_reviews_router
 
 
 async def _handle_invalid_credentials(_request: Request, _exc: Exception) -> JSONResponse:
@@ -103,6 +104,7 @@ def _register_routes(application: FastAPI, mcp_app: ASGIApp) -> None:
     application.include_router(time_entries_router)
     application.include_router(habits_router)
     application.include_router(habit_checks_router)
+    application.include_router(weekly_reviews_router)
     application.router.routes.append(
         Route("/mcp", endpoint=mcp_app, methods=["GET", "POST", "DELETE"], include_in_schema=False)
     )

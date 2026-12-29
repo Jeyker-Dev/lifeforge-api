@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29
+
+- Recurso sincronizable `weekly_reviews` (Fase 4 T1, S2, S4, S5, S8, `src/app/weekly_reviews/`, migración `migrations/versions/86c3a3b6eeeb_create_weekly_reviews.py`): `PUT/GET /weekly-reviews` con regla de última edición (ADR-002), una revisión por usuario y semana (restricción única sobre `(user_id, week_start)`; un duplicado con distinto `id` responde `409`), motivos por área descuidada (`no_time`, `forgot`, `unrealistic_plan`, `other`), lección semanal opcional y cursor de servidor incluyendo borrados lógicos. Documentado en `docs/areas/weekly-reviews.md`; tests en `tests/integration/migrations_test.py`, `tests/unit/app/weekly_reviews/service_test.py` y `tests/integration/weekly_reviews_sync_test.py`.
+
 ## 2026-12-09
 
 - Conservación de hábitos al borrar lógicamente una meta (Fase 3 T2, S7): ni `PUT /goals/{id}` con `deleted_at` ni MCP `delete_goal` borran los hábitos ni check-ins asociados; `GET /habits` y `GET /habit-checks` los siguen devolviendo con sus datos intactos y `PUT /habits/{id}` continúa aceptando ediciones para metas borradas del mismo usuario. Documentado en `docs/areas/habits.md` y `docs/areas/mcp.md`; tests en `tests/integration/habits_sync_test.py` y `tests/integration/mcp_test.py`.

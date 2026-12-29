@@ -380,3 +380,45 @@ async def test_habits_and_habit_checks_migration_creates_tables_and_reverts(
         await asyncio.to_thread(command.downgrade, cfg, "base")
     finally:
         await engine.dispose()
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_weekly_reviews_migration_creates_and_drops_table(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, "head")
+
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.connect() as conn:
+            assert "weekly_reviews" in await conn.run_sync(_get_table_names)
+            columns = await conn.run_sync(_get_columns, "weekly_reviews")
+            assert set(columns) == {
+                "id",
+                "user_id",
+                "week_start",
+                "neglected_areas",
+                "lesson",
+                "updated_at",
+                "deleted_at",
+                "server_updated_at",
+            }
+            assert columns["lesson"]["nullable"] is True
+            assert columns["deleted_at"]["nullable"] is True
+            assert columns["neglected_areas"]["nullable"] is False
+            assert await conn.run_sync(
+                _has_unique_columns, "weekly_reviews", ["user_id", "week_start"]
+            )
+
+        await asyncio.to_thread(command.downgrade, cfg, "-1")
+
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(_get_table_names)
+            assert "weekly_reviews" not in tables
+            assert "habit_checks" in tables
+
+        await asyncio.to_thread(command.downgrade, cfg, "base")
+    finally:
+        await engine.dispose()
