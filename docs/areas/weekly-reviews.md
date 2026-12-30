@@ -33,6 +33,6 @@ Los dos requieren `Authorization: Bearer <access_token>`. La respuesta de `GET` 
 
 ## Límites conocidos
 
-- `area_id` dentro de `neglected_areas` no se valida contra la tabla de áreas (vive en un campo JSON, sin clave foránea); la app es la fuente de esos ids.
-- `week_start` no se obliga a ser lunes: la app decide el inicio de semana.
+- `area_id` dentro de `neglected_areas` no se valida contra la tabla de áreas (vive en un campo JSON, sin clave foránea); la app es la fuente de esos ids. Es intencional: validarlo devolvería 422 si el área se borró o aún no llegó al servidor, y según ADR-002 un 4xx descarta la entrada de la cola, así que la revisión se perdería. Si el área no existe, la app muestra "Área" en el paso 3.
+- `week_start` debe ser lunes: la API lo valida (`_monday_only` en `schemas.py`) y responde 422 si no lo es.
 - Dos `PUT` simultáneos que crean la misma revisión nueva pueden chocar en la clave primaria o única y uno responde `500`; el reintento de la cola de sincronización lo resuelve.
